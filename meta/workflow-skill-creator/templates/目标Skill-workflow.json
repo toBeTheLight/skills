@@ -1,0 +1,95 @@
+{
+  "name": "<target-skill-name>",
+  "version": "0.1.0",
+  "level": "<L1|L2|L3>",
+  "entry": "S0",
+  "description": "<一句话说明这张图的性质>",
+  "artifacts": {
+    "<field>": { "type": "<string|number|boolean|object|array|enum>", "writer": "S0", "readers": ["S1"], "required": true },
+    "branchFieldA": { "type": "object", "writer": "S2", "readers": ["J1"], "required": true },
+    "branchFieldB": { "type": "object", "writer": "S3", "readers": ["J1"], "required": true },
+    "planApproved": { "type": "boolean", "writer": "STOP-1", "readers": ["S6"], "required": true },
+    "failedItems": { "type": "array", "writer": "J1", "readers": ["STOP-1", "S7"], "required": true },
+    "idempotencyKey": { "type": "string", "writer": "S0", "readers": ["S6"], "required": true, "role": "idempotency" },
+    "publishedVersion": { "type": "object", "writer": "S6", "readers": ["S7"], "required": true },
+    "rollbackResult": { "type": "object", "writer": "C1", "readers": ["S7"], "required": false }
+  },
+  "nodes": [
+    {
+      "id": "S0",
+      "type": "program",
+      "title": "<业务动作>",
+      "call": "工作流/<工序名>/sop.md",
+      "writes": ["<field>", "idempotencyKey"],
+      "reads": []
+    },
+    {
+      "id": "P1",
+      "type": "parallel",
+      "title": "<并行组名>",
+      "children": ["S2", "S3", "S4"],
+      "join": "J1",
+      "over": "<集合字段，仅批量时填写>",
+      "maxConcurrency": 4
+    },
+    {
+      "id": "S2",
+      "type": "program",
+      "title": "<分支动作>",
+      "call": "工作流/<工序名>/sop.md",
+      "writes": ["<branchFieldA>"],
+      "reads": ["<field>"]
+    },
+    {
+      "id": "S3",
+      "type": "program",
+      "title": "<分支动作>",
+      "call": "工作流/<工序名>/sop.md",
+      "writes": ["<branchFieldB>"],
+      "reads": ["<field>"]
+    },
+    {
+      "id": "J1",
+      "type": "join",
+      "title": "<汇合点>",
+      "merge": "partial",
+      "onPartial": "<失败对象怎么处理、交付什么>",
+      "writes": ["failedItems"],
+      "reads": ["branchFieldA", "branchFieldB"]
+    },
+    {
+      "id": "STOP-1",
+      "type": "stop",
+      "title": "<确认事项>",
+      "requires": "planApproved",
+      "writes": ["planApproved"],
+      "reads": ["<汇合结果字段>", "failedItems"]
+    },
+    {
+      "id": "S6",
+      "type": "program",
+      "title": "<不可逆动作>",
+      "call": "工作流/<工序名>/sop.md",
+      "irreversible": true,
+      "externalWrite": true,
+      "writes": ["publishedVersion"],
+      "reads": ["planApproved", "idempotencyKey"]
+    },
+    {
+      "id": "C1",
+      "type": "compensate",
+      "title": "<撤销动作>",
+      "for": "S6",
+      "call": "工作流/<工序名>/sop.md",
+      "writes": ["rollbackResult"]
+    },
+    {
+      "id": "S7",
+      "type": "program",
+      "title": "<记录与观测>",
+      "call": "工作流/<工序名>/sop.md",
+      "writes": ["<auditField>"],
+      "reads": ["publishedVersion", "rollbackResult"]
+    }
+  ]
+}

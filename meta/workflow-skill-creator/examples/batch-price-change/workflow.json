@@ -1,0 +1,34 @@
+{
+  "name": "batch-price-change",
+  "version": "0.1.0",
+  "level": "L3",
+  "entry": "S0",
+  "description": "批量改价：三源并行校验、部分成功、发布与补偿。仅作结构示例。",
+  "artifacts": {
+    "items": { "type": "array", "writer": "S0", "readers": ["S1", "S2"], "required": true },
+    "idempotencyKey": { "type": "string", "writer": "S0", "readers": ["S4"], "required": true, "role": "idempotency" },
+    "priceCheck": { "type": "object", "writer": "S1", "readers": ["J1"], "required": true },
+    "stockCheck": { "type": "object", "writer": "S2", "readers": ["J1"], "required": true },
+    "validation": { "type": "object", "writer": "J1", "readers": ["STOP-1"], "required": true },
+    "failedItems": { "type": "array", "writer": "J1", "readers": ["STOP-1", "S3"], "required": true },
+    "planApproved": { "type": "boolean", "writer": "STOP-1", "readers": ["S3"], "required": true },
+    "drafts": { "type": "array", "writer": "S3", "readers": ["STOP-2", "S4"], "required": true },
+    "publishApproved": { "type": "boolean", "writer": "STOP-2", "readers": ["S4"], "required": true },
+    "publishedVersion": { "type": "object", "writer": "S4", "readers": ["C1", "S5"], "required": true },
+    "rollbackResult": { "type": "object", "writer": "C1", "readers": ["S5"], "required": false },
+    "audit": { "type": "object", "writer": "S5", "readers": [], "required": true }
+  },
+  "nodes": [
+    { "id": "S0", "type": "program", "title": "读取待改价清单", "call": "工作流/读清单/sop.md", "writes": ["items", "idempotencyKey"], "reads": [] },
+    { "id": "P1", "type": "parallel", "title": "双源并行校验", "children": ["S1", "S2"], "join": "J1", "over": "items", "maxConcurrency": 4 },
+    { "id": "S1", "type": "program", "title": "价格校验", "call": "工作流/价格校验/sop.md", "writes": ["priceCheck"], "reads": ["items"] },
+    { "id": "S2", "type": "program", "title": "库存校验", "call": "工作流/库存校验/sop.md", "writes": ["stockCheck"], "reads": ["items"] },
+    { "id": "J1", "type": "join", "title": "校验汇合", "merge": "partial", "onPartial": "失败对象进 failedItems，只对通过对象出方案", "writes": ["validation", "failedItems"], "reads": ["priceCheck", "stockCheck"] },
+    { "id": "STOP-1", "type": "stop", "title": "方案确认", "requires": "planApproved", "writes": ["planApproved"], "reads": ["validation", "failedItems"] },
+    { "id": "S3", "type": "program", "title": "生成变更草案", "call": "工作流/生成草案/sop.md", "writes": ["drafts"], "reads": ["planApproved", "failedItems"] },
+    { "id": "STOP-2", "type": "stop", "title": "发布授权", "requires": "publishApproved", "writes": ["publishApproved"], "reads": ["drafts"] },
+    { "id": "S4", "type": "program", "title": "提交发布", "call": "工作流/提交发布/sop.md", "irreversible": true, "externalWrite": true, "writes": ["publishedVersion"], "reads": ["publishApproved", "idempotencyKey", "drafts"] },
+    { "id": "C1", "type": "compensate", "title": "撤回提交", "for": "S4", "call": "工作流/撤回提交/sop.md", "writes": ["rollbackResult"], "reads": ["publishedVersion"] },
+    { "id": "S5", "type": "program", "title": "记录与观测", "call": "工作流/记录观测/sop.md", "writes": ["audit"], "reads": ["publishedVersion", "rollbackResult"] }
+  ]
+}
