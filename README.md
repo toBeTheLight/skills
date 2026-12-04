@@ -6,7 +6,7 @@
 
 | 分类 | Skill | 说明 |
 |---|---|---|
-| `learning/` | `tutorial-excavator` | 从用户提供的资料发掘事实与能力模型，产出零基础可学的教程 HTML |
+| `learning/` | `tech-project-tutorial` | 面向技术项目：从代码/配置/文档等来源发掘事实与能力模型，产出新人可上手的教程（默认接手场景） |
 | `meta/` | `workflow-skill-creator` | 把一段业务作业编排成 Workflow Skill：分流、SOP、在制品、停点、验收 |
 
 ## 约定
@@ -20,8 +20,8 @@
 
 ```bash
 # 单图或多流程（N=1 也走这条）
-node meta/workflow-skill-creator/scripts/lint-multi-flow.cjs learning/tutorial-excavator
+node meta/workflow-skill-creator/scripts/lint-multi-flow.cjs learning/tech-project-tutorial
 
 # 单图专用（更严，含在制品读写一致性）
-node meta/workflow-skill-creator/scripts/lint-workflow-skill.mjs learning/tutorial-excavator
+node meta/workflow-skill-creator/scripts/lint-workflow-skill.mjs learning/tech-project-tutorial
 ```
