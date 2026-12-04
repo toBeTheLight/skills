@@ -8,7 +8,7 @@
     "targetSkill": { "type": "object", "writer": "S0", "readers": ["S1", "S2", "S3"], "required": true },
     "sourceBrief": { "type": "object", "writer": "S0", "readers": ["S1", "S2"], "required": true },
     "levelDecision": { "type": "object", "writer": "S0", "readers": ["S1"], "required": true },
-    "platformPlan": { "type": "object", "writer": "S0", "readers": ["S2", "S5"], "required": true },
+    "externalDeps": { "type": "object", "writer": "S0", "readers": ["S2", "S5"], "required": true },
     "flowModel": { "type": "object", "writer": "S1", "readers": ["S2", "S3", "S4", "STOP-1"], "required": true },
     "contractPlan": { "type": "object", "writer": "S2", "readers": ["S3", "S4", "STOP-1"], "required": true },
     "toolGaps": { "type": "array", "writer": "S2", "readers": ["S3", "S4", "S5", "STOP-1", "STOP-2"], "required": true },
@@ -24,7 +24,7 @@
       "type": "program",
       "title": "接收与判级",
       "call": "工作流/接收与判级/sop.md",
-      "writes": ["targetSkill", "sourceBrief", "levelDecision", "platformPlan"],
+      "writes": ["targetSkill", "sourceBrief", "levelDecision", "externalDeps"],
       "reads": []
     },
     {
@@ -41,7 +41,7 @@
       "title": "契约与工具面",
       "call": "工作流/契约与工具面/sop.md",
       "writes": ["contractPlan", "toolGaps"],
-      "reads": ["flowModel", "targetSkill", "sourceBrief", "platformPlan"]
+      "reads": ["flowModel", "targetSkill", "sourceBrief", "externalDeps"]
     },
     {
       "id": "STOP-1",
@@ -81,7 +81,7 @@
       "title": "发布与移交",
       "call": "工作流/发布与移交/sop.md",
       "writes": ["published"],
-      "reads": ["publishApproved", "output", "acceptance", "platformPlan", "toolGaps"]
+      "reads": ["publishApproved", "output", "acceptance", "externalDeps", "toolGaps"]
     }
   ]
 }
