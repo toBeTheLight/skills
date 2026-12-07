@@ -157,6 +157,7 @@ L3 必须在教程里显式画出分支、并行、汇合、部分成功与补�
 
 - **输入**：已确认的 `coveragePlan`、`evidenceLedger`、`capabilityModel`、`targetTutorial`。
 - **动作**：先写输出目录下的 `chapters.json`（`shape`、可选 `pack` 三件套、每章目标与证据），再用 `scripts/assemble_tutorial.py` 按 `chapters.json` 渲染 `assets/tutorial-template.html` 生成 HTML；证据账本随包输出；所有图内文字、章节、练习必须由证据填充。
+- **UI 呈现**：内容组成由本技能规范；**视觉呈现由 `references/呈现/教程UI设计系统.md` 规范**——生成前先读它，按其中的设计令牌、字号阶梯、画布规范（所有 SVG viewBox 宽度固定 1000）、三类图组件（流程/架构/泳道）与图注规范实现。不得逐处微调字号颜色；图内最小字号 14px、所有文本对比度 ≥4.5:1。
 - **产出**：`output`。
 - **判定**：`chapters.json` 与 HTML 章节不一致、占位符未替换、来源 ID 不存在、图与主文不一致 → 回本步修正。
 - **下一步**：S4。
