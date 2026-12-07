@@ -41,8 +41,10 @@ def edge_rows(details_blocks):
         side = html.unescape(re.sub(r'<[^>]+>', '', sm.group(1))).strip() if sm else ""
         # 只保留失败——副作用/输出是图的隐含语义，不重复写
         fail = re.sub(r'^失败[：:]\s*', '', fail)
-        edge = fail or "—"
-        rows.append((title, loc, edge))
+        # 没有失败信息的步骤不进表：表的存在意义就是列失败，空行是噪音
+        if not fail:
+            continue
+        rows.append((title, loc if loc != "—" else "—", fail))
     return rows
 
 
@@ -59,14 +61,16 @@ def convert(doc):
         if not blocks:
             continue
         rows = edge_rows(blocks)
-        if not rows:
-            continue
-        table = ('<table class="edge-table"><thead><tr><th>代码位置</th><th>失败行为</th></tr></thead><tbody>'
-                 + "".join(f'<tr><td>{l}</td><td>{e}</td></tr>' for t, l, e in rows)
-                 + '</tbody></table>')
         # 用表格替换第一个 details 块，删除其余所有 details 块
         first = sec.find(blocks[0])
-        new_sec = sec[:first] + table + sec[first + len(blocks[0]):]
+        if rows:
+            table = ('<table class="edge-table"><thead><tr><th>代码位置</th><th>失败行为</th></tr></thead><tbody>'
+                     + "".join(f'<tr><td>{l}</td><td>{e}</td></tr>' for t, l, e in rows)
+                     + '</tbody></table>')
+            new_sec = sec[:first] + table + sec[first + len(blocks[0]):]
+        else:
+            # 整张表都会是空的——直接删掉所有卡片，不生成表
+            new_sec = sec[:first] + sec[first + len(blocks[0]):]
         for b in blocks[1:]:
             new_sec = new_sec.replace(b, "", 1)
         # 清理包裹的 <div class="steps">...</div>（如果空了）
