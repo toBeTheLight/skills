@@ -130,3 +130,17 @@
 **装配顺序**（固定）：assemble → courseify → progressive_disclosure（卡片→details）→ figure_text_split（details→失败表）→ dedupe_ids → check
 
 对应脚本：`scripts/progressive_disclosure.py`、`scripts/figure_text_split.py`、`scripts/dedupe_ids.py`。
+
+## 架构图渲染器（对应"架构图难看"）
+
+架构图也必须有统一渲染器，不允许手写 SVG 逐个攒。原型：`scripts/render_arch.py`
+- `columns()` 三栏对照（拼图/职责/契约/依赖）
+- `stack()` 分层结构
+- `kernel()` 内核专用三层（服务形态 → 机制网格 → 缓存回退）
+- `cards()` 并列卡片
+
+规格：viewBox 1000；语义色只用于标题与描边，正文用 ink-2；节点 rx=8、描边 1.5；标题 17px、要点 14px；文字纵向均匀分布不挤顶；**图内不放证据编号**（只在图注给）。
+
+装配顺序（更新）：assemble → render_arch（可用时）→ courseify → progressive_disclosure → figure_text_split → dedupe_ids → check。
+
+定位图要按 figcaption 关键词，不要用数组索引——插入流程图后索引会漂移。
