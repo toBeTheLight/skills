@@ -126,9 +126,15 @@ def main() -> int:
                         return True
             return False
 
-        for x1, y1, x2, y2 in re.findall(
-                r'<line\s+x1="([\d.]+)"\s+y1="([\d.]+)"\s+x2="([\d.]+)"\s+y2="([\d.]+)"', svg):
-            x1, y1, x2, y2 = map(float, (x1, y1, x2, y2))
+        # 只校验带 marker-end 的连线；无箭头的 line 是装饰线（分隔线/网格），不是流程连线
+        for line_tag in re.findall(r'<line\b[^>]*>', svg):
+            if "marker-end" not in line_tag:
+                continue
+            coords = re.search(
+                r'x1="([\d.]+)"\s+y1="([\d.]+)"\s+x2="([\d.]+)"\s+y2="([\d.]+)"', line_tag)
+            if not coords:
+                continue
+            x1, y1, x2, y2 = map(float, coords.groups())
             if x1 == x2 and y1 == y2:
                 errors.append(f"图{si} 存在零长度连线 ({x1},{y1})")
             elif not (on_boundary(x1, y1) and on_boundary(x2, y2)):
