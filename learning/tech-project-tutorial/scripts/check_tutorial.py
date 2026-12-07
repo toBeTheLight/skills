@@ -12,6 +12,7 @@
 5. 下钻规则：指标超阈值的章必须下钻；下钻章必须有子单元；未下钻章必须有 stopReason；深度 ≤5
 6. 三件套（可选）：若提供，风险与坑 / 上手路径 / 未知项须齐全，未知项有查证位置
 7. 类别强制：category ∈ deploy/schedule/config/alert/auth 的章必须下钻
+8. SVG 图连线：line/path 的起止端点必须落在某个 rect 边界上；禁止零长度线
 """
 import argparse
 import json
@@ -109,6 +110,39 @@ def main() -> int:
     left = PLACEHOLDER.findall(html)
     if left:
         errors.append(f"未替换占位符: {sorted(set(left))[:5]}")
+
+    # SVG 连线端点检查：line/path 的起止点必须落在某个 rect 边界上
+    for si, svg in enumerate(re.findall(r"<svg\b.*?</svg>", html, re.S), 1):
+        rects = [tuple(map(float, m)) for m in re.findall(
+            r'<rect\s+x="([\d.]+)"\s+y="([\d.]+)"\s+width="([\d.]+)"\s+height="([\d.]+)"', svg)]
+
+        def on_boundary(x, y):
+            for rx, ry, rw, rh in rects:
+                if abs(x - rx) < 1.5 or abs(x - (rx + rw)) < 1.5:
+                    if ry - 1.5 <= y <= ry + rh + 1.5:
+                        return True
+                if abs(y - ry) < 1.5 or abs(y - (ry + rh)) < 1.5:
+                    if rx - 1.5 <= x <= rx + rw + 1.5:
+                        return True
+            return False
+
+        for x1, y1, x2, y2 in re.findall(
+                r'<line\s+x1="([\d.]+)"\s+y1="([\d.]+)"\s+x2="([\d.]+)"\s+y2="([\d.]+)"', svg):
+            x1, y1, x2, y2 = map(float, (x1, y1, x2, y2))
+            if x1 == x2 and y1 == y2:
+                errors.append(f"图{si} 存在零长度连线 ({x1},{y1})")
+            elif not (on_boundary(x1, y1) and on_boundary(x2, y2)):
+                errors.append(f"图{si} 连线端点未贴合节点边界: ({x1},{y1})->({x2},{y2})")
+
+        # marker-end 的 path（折线），跳过 <defs> 里的箭头定义（无 marker-end）
+        for d in re.findall(r'<path\s+d="([^"]+)"[^>]*marker-end', svg):
+            pts = [(float(x), float(y)) for x, y in re.findall(r'[ML]([\d.]+)\s+([\d.]+)', d)]
+            if len(pts) < 2:
+                continue
+            if pts[0] == pts[-1]:
+                errors.append(f"图{si} 存在零长度折线: {d[:40]}")
+            elif not (on_boundary(*pts[0]) and on_boundary(*pts[-1])):
+                errors.append(f"图{si} 折线端点未贴合节点边界: {d[:50]}")
 
     if errors:
         print("教程结构校验未通过：", file=sys.stderr)
