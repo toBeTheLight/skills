@@ -16,8 +16,8 @@ from pathlib import Path
 CSS = '''
 /* 图文分工：图下只留「失败与边界」表，不复述图里已有的流程 */
 .edge-table { margin:20px 0 24px; font-size:13.5px; }
-.edge-table caption { text-align:left; font:600 12px/1.6 ui-monospace,monospace;
-  color:var(--ink-3); margin-bottom:8px; }
+.edge-table thead th { font:600 11px/1.6 ui-monospace,monospace; letter-spacing:.5px;
+  color:var(--ink-3); border-bottom:1px solid var(--line); padding:6px 10px; }
 .edge-table td { padding:8px 10px; vertical-align:top; }
 .edge-table td:first-child { width:38%; font:12px/1.6 ui-monospace,monospace; color:var(--code-loc); }
 .edge-table td:last-child { color:var(--ink-2); }
@@ -61,7 +61,7 @@ def convert(doc):
         rows = edge_rows(blocks)
         if not rows:
             continue
-        table = ('<table class="edge-table"><caption>图未表达的信息：失败行为</caption><tbody>'
+        table = ('<table class="edge-table"><thead><tr><th>代码位置</th><th>失败行为</th></tr></thead><tbody>'
                  + "".join(f'<tr><td>{l}</td><td>{e}</td></tr>' for t, l, e in rows)
                  + '</tbody></table>')
         # 用表格替换第一个 details 块，删除其余所有 details 块
