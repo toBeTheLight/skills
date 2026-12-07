@@ -117,3 +117,16 @@
 - **结课标准**：深色卡片 + 四条可验证的能力清单 + 缺口提醒
 
 实现：`scripts/courseify.py`，在装配后运行 `python3 scripts/courseify.py <tutorial.html> --chapters chapters.json`。它不改证据内容，只外加课程化结构。
+
+## 图文分工：不要复述图（用户反馈"有图了为什么还大段文字"）
+
+**认知过载的根因**：图和文字讲同一件事。图说"入口项：请求上下文"，卡片又说"设置 请求上下文 的 URL、日志…"——读者读两遍。
+
+**正确分工**：
+- 图负责「是什么」：顺序、职责、交接 —— 已完整表达，不再用文字复述
+- 图下只保留图讲不了的信息：**失败行为 + 代码位置**，压缩成两列表（行序=图序，不重复步骤名）
+- "做什么"（step-body）—— 是图的重复，直接删除，不折叠（折叠只是藏起来，没解决问题）
+
+**装配顺序**（固定）：assemble → courseify → progressive_disclosure（卡片→details）→ figure_text_split（details→失败表）→ dedupe_ids → check
+
+对应脚本：`scripts/progressive_disclosure.py`、`scripts/figure_text_split.py`、`scripts/dedupe_ids.py`。
