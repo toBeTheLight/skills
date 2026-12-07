@@ -93,22 +93,22 @@ def courseify(doc, spec):
         body = re.sub(r'(<section id="' + cid + r'"><h2>.*?</h2>)',
                       lambda mm: mm.group(1) + head, body, count=1, flags=re.S)
 
-        # 章末导航
-        prev_id = id_order[n - 2] if n > 1 else None
-        next_id = id_order[n] if n < len(chapters) else None
-        nav = ['<div class="lesson-nav">']
-        if prev_id:
-            nav.append(f'<a class="prev" href="#{prev_id}">← 上一章 · {title_map[prev_id]}</a>')
-        else:
-            nav.append('<span></span>')
-        if next_id:
-            nav.append(f'<a class="next" href="#{next_id}">下一章 · {title_map[next_id]} →</a>')
-        else:
-            nav.append('<a class="next" href="#course-end">完成课程 →</a>')
-        nav.append('</div>')
-        return body + "".join(nav)
+        # 单页长文不放上一章/下一章跳转（滚动即可），只在阶段切换处插交接标记
+        return body
 
     doc = re.sub(r'<section id="(c\d+)".*?</section>', decorate, doc, flags=re.S)
+
+    # 2b. 阶段交接标记：放在每个阶段最后一章之后，读者滚到就知道走到哪了
+    for st in STAGES:
+        last = st["chapters"][-1]
+        marker = (f'<div class="stage-break" style="--stage:{st["color"]}">'
+                  f'<span class="stage-break-line"></span>'
+                  f'<span class="stage-break-label">{st["name"]} · 完成</span>'
+                  f'<span class="stage-break-line"></span></div>')
+        doc = re.sub(
+            r'(<section id="' + last + r'".*?</section>)',
+            lambda mm, mk=marker: mm.group(1) + mk,
+            doc, count=1, flags=re.S)
 
     # 3. 结课标准
     finish = '''<section id="course-end" class="course-finish">
@@ -170,13 +170,10 @@ def inject_css(doc):
 .lesson-goal { font-size:15px; color:var(--ink-2); border-left:3px solid var(--blue); padding-left:12px; }
 .lesson-goal b { color:var(--ink); }
 
-.lesson-nav { display:flex; justify-content:space-between; gap:20px; margin-top:48px;
-  padding-top:20px; border-top:1px solid var(--line); }
-.lesson-nav a { text-decoration:none; font-size:14px; font-weight:600; padding:10px 16px;
-  border-radius:6px; }
-.lesson-nav .prev { color:var(--ink-2); background:var(--wash); }
-.lesson-nav .next { color:#fff; background:var(--blue); margin-left:auto; }
-.lesson-nav a:hover { opacity:.85; }
+.stage-break { display:flex; align-items:center; gap:16px; margin:56px 0; }
+.stage-break-line { flex:1; height:1px; background:var(--line); }
+.stage-break-label { font:600 12px/1 ui-monospace,monospace; letter-spacing:.8px;
+  color:var(--stage); padding:8px 14px; border:1px solid var(--stage); border-radius:20px; white-space:nowrap; }
 
 .course-finish { margin-top:72px; padding:32px; background:var(--ink); color:#fff; border-radius:10px; }
 .course-finish h2 { color:#fff; font-size:28px; margin:10px 0 14px; }
