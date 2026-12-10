@@ -1,0 +1,241 @@
+{
+  "name": "arch-drill-tutorial",
+  "version": "0.1.0",
+  "level": "L2",
+  "entry": "S0",
+  "description": "设计期工具：把一套系统做成可下钻的架构树教程。节点按数组顺序执行。",
+  "artifacts": {
+    "target": {
+      "type": "object",
+      "writer": "S0",
+      "readers": [
+        "S1",
+        "S2",
+        "S3",
+        "S4"
+      ],
+      "required": true
+    },
+    "sources": {
+      "type": "array",
+      "writer": "S0",
+      "readers": [
+        "S1",
+        "S2"
+      ],
+      "required": true
+    },
+    "scope": {
+      "type": "object",
+      "writer": "S0",
+      "readers": [
+        "S1",
+        "S3"
+      ],
+      "required": true
+    },
+    "tree": {
+      "type": "object",
+      "writer": "S1",
+      "readers": [
+        "S2",
+        "S3",
+        "S5",
+        "STOP-1",
+        "S4"
+      ],
+      "required": true
+    },
+    "nodesDoc": {
+      "type": "object",
+      "writer": "S2",
+      "readers": [
+        "S3",
+        "S4",
+        "S5",
+        "STOP-1"
+      ],
+      "required": true
+    },
+    "paths": {
+      "type": "array",
+      "writer": "S3",
+      "readers": [
+        "S4",
+        "S5",
+        "S6",
+        "STOP-1"
+      ],
+      "required": true
+    },
+    "planApproved": {
+      "type": "boolean",
+      "writer": "STOP-1",
+      "readers": [
+        "S4"
+      ],
+      "required": true
+    },
+    "output": {
+      "type": "object",
+      "writer": "S4",
+      "readers": [
+        "S5",
+        "S6"
+      ],
+      "required": true
+    },
+    "acceptance": {
+      "type": "object",
+      "writer": "S5",
+      "readers": [
+        "S6",
+        "STOP-2"
+      ],
+      "required": true
+    },
+    "publishApproved": {
+      "type": "boolean",
+      "writer": "STOP-2",
+      "readers": [
+        "S6"
+      ],
+      "required": true
+    },
+    "delivered": {
+      "type": "boolean",
+      "writer": "S6",
+      "readers": [],
+      "required": true
+    }
+  },
+  "nodes": [
+    {
+      "id": "S0",
+      "type": "program",
+      "title": "接收与判级",
+      "call": "工作流/接收与判级/sop.md",
+      "writes": [
+        "target",
+        "sources",
+        "scope"
+      ],
+      "reads": []
+    },
+    {
+      "id": "S1",
+      "type": "program",
+      "title": "建树",
+      "call": "工作流/建树/sop.md",
+      "writes": [
+        "tree"
+      ],
+      "reads": [
+        "target",
+        "sources",
+        "scope"
+      ]
+    },
+    {
+      "id": "S2",
+      "type": "program",
+      "title": "写节点",
+      "call": "工作流/写节点/sop.md",
+      "writes": [
+        "nodesDoc"
+      ],
+      "reads": [
+        "target",
+        "sources",
+        "tree"
+      ]
+    },
+    {
+      "id": "S3",
+      "type": "program",
+      "title": "路径与视图",
+      "call": "工作流/路径与视图/sop.md",
+      "writes": [
+        "paths"
+      ],
+      "reads": [
+        "target",
+        "scope",
+        "tree",
+        "nodesDoc"
+      ]
+    },
+    {
+      "id": "STOP-1",
+      "type": "stop",
+      "title": "树方案确认",
+      "requires": "planApproved",
+      "writes": [
+        "planApproved"
+      ],
+      "reads": [
+        "tree",
+        "nodesDoc",
+        "paths"
+      ]
+    },
+    {
+      "id": "S4",
+      "type": "program",
+      "title": "生成与自检",
+      "call": "工作流/生成与自检/sop.md",
+      "writes": [
+        "output"
+      ],
+      "reads": [
+        "target",
+        "tree",
+        "nodesDoc",
+        "paths",
+        "planApproved"
+      ]
+    },
+    {
+      "id": "S5",
+      "type": "program",
+      "title": "验收与打包",
+      "call": "工作流/验收与打包/sop.md",
+      "writes": [
+        "acceptance"
+      ],
+      "reads": [
+        "tree",
+        "nodesDoc",
+        "paths",
+        "output"
+      ]
+    },
+    {
+      "id": "STOP-2",
+      "type": "stop",
+      "title": "教程移交确认",
+      "requires": "publishApproved",
+      "writes": [
+        "publishApproved"
+      ],
+      "reads": [
+        "acceptance"
+      ]
+    },
+    {
+      "id": "S6",
+      "type": "program",
+      "title": "移交",
+      "call": "工作流/移交/sop.md",
+      "writes": [
+        "delivered"
+      ],
+      "reads": [
+        "output",
+        "acceptance",
+        "paths",
+        "publishApproved"
+      ]
+    }
+  ]
+}

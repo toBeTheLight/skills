@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>架构下钻图</title>
+<style>
+  :root {
+    --ink:#0b1120; --ink2:#334155; --ink3:#64748b; --line:#e2e8f0; --wash:#f8fafc;
+    --blue:#2563eb; --teal:#0f766e; --violet:#6d28d9; --amber:#b45309; --red:#b91c1c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.65 -apple-system,"Segoe UI","Noto Sans SC",sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:1280px; margin:0 auto; padding:28px 24px 80px; }
+
+  header.top { border-bottom:1px solid var(--line); padding-bottom:18px; margin-bottom:18px; }
+  header.top h1 { font-size:24px; margin:0 0 6px; }
+  header.top p { margin:0; color:var(--ink3); font-size:13.5px; }
+
+  .paths { display:flex; gap:8px; flex-wrap:wrap; margin:14px 0 0; align-items:center; }
+  .paths .label { font:600 11px/1 ui-monospace,monospace; letter-spacing:.6px; color:var(--ink3); margin-right:4px; }
+  .pill { border:1px solid var(--line); border-radius:20px; padding:6px 12px; font-size:13px;
+          cursor:pointer; background:#fff; color:var(--ink2); }
+  .pill:hover { border-color:var(--blue); color:var(--blue); }
+  .pill.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+
+  nav.crumb { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:16px 0 10px;
+              font:13px/1.6 ui-monospace,monospace; color:var(--ink3); }
+  nav.crumb button { border:0; background:none; color:var(--blue); cursor:pointer; font:inherit; padding:0; }
+  nav.crumb button:hover { text-decoration:underline; }
+  nav.crumb .sep { color:var(--line); }
+
+  .scale-tag { flex:none; white-space:nowrap; font:600 10.5px/1.7 ui-monospace,monospace; padding:1px 7px; border-radius:4px; letter-spacing:.4px; }
+  .s-系统 { background:#eff6ff; color:var(--blue); }
+  .s-模块 { background:#f0fdfa; color:var(--teal); }
+  .s-单元 { background:#f5f3ff; color:var(--violet); }
+
+  .stage { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(300px,1fr); gap:24px; margin-top:14px; }
+  @media (max-width:900px){ .stage { grid-template-columns:1fr; } }
+
+  .canvas { border:1px solid var(--line); border-radius:10px; padding:18px; background:#fff; min-height:400px; }
+  .canvas-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:14px; }
+  .canvas-head h2 { font-size:17px; margin:0; }
+  .canvas-head .meta { font:12px/1.6 ui-monospace,monospace; color:var(--ink3); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--ink3); margin-bottom:16px; }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; }
+
+  .frame { border:1.5px dashed #cbd5e1; border-radius:10px; padding:16px 14px 14px; position:relative; }
+  .frame::before { content:"包含"; position:absolute; top:-9px; left:14px; background:#fff; padding:0 6px;
+                   font:600 10.5px/1 ui-monospace,monospace; letter-spacing:.6px; color:var(--ink3); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+
+  .seq { display:flex; align-items:stretch; gap:8px; overflow-x:auto; padding-bottom:6px; }
+  .seq .arrow { align-self:center; flex:none; color:var(--ink3); font-size:14px; }
+  .seq .card { flex:0 0 auto; width:144px; }
+
+  .rows { display:flex; flex-direction:column; gap:8px; }
+  .rows .card { display:flex; gap:12px; align-items:flex-start; }
+  .rows .num { font:700 12px/1.9 ui-monospace,monospace; color:var(--ink3); min-width:18px; }
+
+  .card { position:relative; border:1px solid var(--line); border-radius:8px; padding:11px 13px; cursor:pointer;
+          background:#fff; transition:border-color .12s, box-shadow .12s, opacity .12s; }
+  .card:hover { border-color:var(--blue); box-shadow:0 2px 10px rgba(37,99,235,.10); }
+  .card .card-title { font-weight:700; font-size:14.5px; display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; line-height:1.45; }
+  .card .card-sub { font-size:12.5px; color:var(--ink3); margin-top:4px; }
+  .card .has-kids { flex:none; white-space:nowrap; font:600 10px/1.7 ui-monospace,monospace; color:var(--ink3); margin-left:auto; }
+  .card .onpath { flex:none; white-space:nowrap; font:600 10px/1.7 ui-monospace,monospace; color:var(--blue);
+                  background:#eff6ff; border-radius:3px; padding:0 5px; }
+  .card.in-path { border-color:var(--blue); box-shadow:0 0 0 2px rgba(37,99,235,.14); }
+  .card.dim { opacity:.32; }
+
+  aside.panel { border-left:2px solid var(--ink); padding:2px 0 2px 18px; }
+  aside.panel h2 { font-size:19px; margin:0 0 4px; }
+  aside.panel .one { font-size:14.5px; color:var(--ink2); margin:0 0 14px; }
+  .block { margin:0 0 16px; }
+  .block h3 { font:600 11px/1 ui-monospace,monospace; letter-spacing:.7px; color:var(--ink3); margin:0 0 6px; }
+  .block p { margin:0; font-size:14px; color:var(--ink2); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .two .box { border:1px solid var(--line); border-radius:7px; padding:9px 11px; }
+  .two .box b { display:block; font-size:11px; color:var(--ink3); font-weight:600; margin-bottom:3px; letter-spacing:.4px; }
+  .two .box p { font-size:13.5px; }
+  .two .box.no { background:#fef2f2; border-color:#fecaca; }
+  .two .box.no b { color:var(--red); }
+  .dec { border-left:2px solid var(--line); padding:2px 0 2px 12px; margin-bottom:10px; }
+  .dec b { font-size:14px; }
+  .dec p { font-size:13.5px; color:var(--ink2); margin:3px 0 0; }
+  .dec .cost { color:var(--amber); }
+  .stop-box { background:var(--wash); border-radius:7px; padding:10px 12px; font-size:13.5px; }
+  .ev { font:12px/1.7 ui-monospace,monospace; color:var(--ink3); }
+
+  .pathstrip { margin:14px 0 0; padding:10px 12px; background:#eff6ff; border-radius:8px; display:none; }
+  .pathstrip.on { display:block; }
+  .pathstrip .row { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+  .pathstrip .steps { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+  .pathstrip .step { font:12px/1.6 ui-monospace,monospace; background:#fff; border:1px solid #bfdbfe;
+                     border-radius:5px; padding:3px 8px; cursor:pointer; color:var(--ink2); }
+  .pathstrip .step:hover { border-color:var(--blue); color:var(--blue); }
+  .pathstrip .step.now { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .pathstrip .note { font-size:12.5px; color:var(--ink2); }
+  .pathstrip .nav { margin-left:auto; display:flex; gap:6px; }
+  .pathstrip .nav button { font-size:12.5px; padding:4px 10px; border-radius:6px; border:1px solid #bfdbfe;
+                           background:#fff; color:var(--blue); cursor:pointer; }
+  .pathstrip .nav button:disabled { opacity:.4; cursor:default; }
+  footer { margin-top:40px; border-top:1px solid var(--line); padding-top:14px; font-size:12px; color:var(--ink3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1 id="doc-title"></h1>
+    <p>点方框往下钻，点面包屑往回走。每一层都是同一个问题：边界、契约、为什么这么切。</p>
+    <div class="paths" id="paths"><span class="label">按路径看</span></div>
+  </header>
+
+  <nav class="crumb" id="crumb"></nav>
+
+  <div class="stage">
+    <section class="canvas">
+      <div class="canvas-head">
+        <h2 id="canvas-title"></h2>
+        <span class="meta" id="canvas-meta"></span>
+      </div>
+      <div class="legend">
+        <span><i style="background:#2563eb"></i>系统</span>
+        <span><i style="background:#0f766e"></i>模块</span>
+        <span><i style="background:#6d28d9"></i>单元</span>
+        <span style="margin-left:auto" id="view-label"></span>
+      </div>
+      <div id="canvas"></div>
+    </section>
+
+    <aside class="panel" id="panel"></aside>
+  </div>
+
+  <div class="pathstrip" id="pathstrip">
+    <div class="row">
+      <div class="note" id="path-note"></div>
+      <div class="nav">
+        <button id="prev">← 上一站</button>
+        <button id="next">下一站 →</button>
+      </div>
+    </div>
+    <div class="steps" id="path-steps"></div>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const N = DATA.nodes;
+const VIEW = { structure: '结构 · 它由哪些部分组成', sequence: '时序 · 一次运行怎么走', decision: '判定 · 什么条件下变成什么' };
+
+const parent = {};
+for (const [id, n] of Object.entries(N)) for (const c of (n.children || [])) parent[c] = id;
+
+const DESC = {};
+function descendants(id) {
+  if (DESC[id]) return DESC[id];
+  const s = new Set();
+  for (const c of (N[id].children || [])) { s.add(c); for (const x of descendants(c)) s.add(x); }
+  return (DESC[id] = s);
+}
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const pathOf = (id) => { const out = [id]; let x = id; while (parent[x]) { x = parent[x]; out.unshift(x); } return out; };
+
+let cur = location.hash.startsWith('#/') ? location.hash.slice(2) : DATA.root;
+if (!N[cur]) cur = DATA.root;
+const qp = new URLSearchParams(location.search);
+let pathId = qp.get('path');
+if (pathId && !DATA.paths.some((x) => x.id === pathId)) pathId = null;
+
+function go(id) { cur = id; location.hash = '#/' + id; render(); setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 0); }
+
+function activePath() { return DATA.paths.find((x) => x.id === pathId) || null; }
+
+function render() {
+  const node = N[cur];
+  const p = activePath();
+  const pathSet = p ? new Set(p.nodes) : null;
+  const hits = (id) => pathSet && (pathSet.has(id) || [...descendants(id)].some((x) => pathSet.has(x)));
+
+  const crumb = $('#crumb');
+  crumb.innerHTML = '';
+  pathOf(cur).forEach((id, i) => {
+    if (i) crumb.appendChild(el('span', 'sep', '›'));
+    const b = el('button', null, esc(N[id].title));
+    b.onclick = () => go(id);
+    crumb.appendChild(b);
+  });
+
+  $('#canvas-title').textContent = node.title;
+  $('#canvas-meta').textContent = node.scale + ' · ' + (node.children || []).length + ' 个子节点';
+  $('#view-label').textContent = VIEW[node.view] || '';
+
+  const canvas = $('#canvas');
+  canvas.innerHTML = '';
+  const kids = node.children || [];
+  if (!kids.length) {
+    const leaf = el('div', 'leaf');
+    const rel = DATA.paths.filter((x) => x.nodes.includes(cur));
+    if (rel.length) {
+      const b = el('div', 'block');
+      b.appendChild(el('h3', null, '它在这些路径上'));
+      rel.forEach((x) => {
+        const t = el('div', 'dec', '<b>' + esc(x.name) + '</b><p>' + esc(x.note) + '</p>');
+        t.style.cursor = 'pointer';
+        t.onclick = () => { pathId = x.id; location.search = '?path=' + x.id; };
+        b.appendChild(t);
+      });
+      leaf.appendChild(b);
+    } else {
+      leaf.appendChild(el('p', 'one', '这一层没有子节点，也不在任何跨层路径上。'));
+    }
+    canvas.appendChild(leaf);
+  } else if (node.view === 'structure') {
+    const frame = el('div', 'frame');
+    const grid = el('div', 'grid');
+    kids.forEach((c) => grid.appendChild(card(c, hits)));
+    frame.appendChild(grid);
+    canvas.appendChild(frame);
+  } else if (node.view === 'sequence') {
+    const seq = el('div', 'seq');
+    kids.forEach((c, i) => {
+      if (i) seq.appendChild(el('span', 'arrow', '→'));
+      seq.appendChild(card(c, hits));
+    });
+    canvas.appendChild(seq);
+  } else {
+    const rows = el('div', 'rows');
+    kids.forEach((c, i) => {
+      const k = card(c, hits);
+      k.prepend(el('span', 'num', String(i + 1)));
+      rows.appendChild(k);
+    });
+    canvas.appendChild(rows);
+  }
+
+  renderPanel(node);
+  renderPath();
+}
+
+function card(id, hits) {
+  const n = N[id];
+  const c = el('div', 'card');
+  const hot = hits(id);
+  if (pathId) c.classList.add(hot ? 'in-path' : 'dim');
+  const badge = (pathId && hot && !activePath().nodes.includes(id)) ? '<span class="onpath">路径经过</span>' : '';
+  c.innerHTML = '<div class="card-title"><span class="scale-tag s-' + n.scale + '">' + n.scale + '</span>'
+    + esc(n.title) + badge
+    + (n.children && n.children.length ? '<span class="has-kids">下钻 ' + n.children.length + '</span>' : '')
+    + '</div><div class="card-sub">' + esc(n.oneLine) + '</div>';
+  c.onclick = () => go(id);
+  return c;
+}
+
+function renderPanel(n) {
+  const p = $('#panel');
+  p.innerHTML = '';
+  p.appendChild(el('h2', null, esc(n.title)));
+  p.appendChild(el('p', 'one', esc(n.oneLine)));
+
+  const b = el('div', 'block');
+  b.appendChild(el('h3', null, '边界'));
+  const two = el('div', 'two');
+  two.innerHTML = '<div class="box"><b>负责</b><p>' + esc(n.boundary.does) + '</p></div>'
+    + '<div class="box no"><b>不负责</b><p>' + esc(n.boundary.not) + '</p></div>';
+  b.appendChild(two);
+  p.appendChild(b);
+
+  const c = el('div', 'block');
+  c.appendChild(el('h3', null, '契约'));
+  c.appendChild(el('p', null, '<b>进入：</b>' + esc((n.contract.in || []).join('、')) + '<br><b>产出：</b>' + esc((n.contract.out || []).join('、'))));
+  p.appendChild(c);
+
+  if (n.decisions && n.decisions.length) {
+    const d = el('div', 'block');
+    d.appendChild(el('h3', null, '决策 · 为什么与代价'));
+    n.decisions.forEach((x) => {
+      d.appendChild(el('div', 'dec', '<b>' + esc(x.what) + '</b><p>' + esc(x.why)
+        + '<br><span class="cost">代价：' + esc(x.cost) + '</span></p>'));
+    });
+    p.appendChild(d);
+  }
+
+  const s = el('div', 'block');
+  s.appendChild(el('h3', null, '停在这里，你已经能'));
+  s.appendChild(el('div', 'stop-box', esc(n.stop)));
+  p.appendChild(s);
+
+  if (n.evidence && n.evidence.length) {
+    const e = el('div', 'block');
+    e.appendChild(el('h3', null, '证据'));
+    e.appendChild(el('p', 'ev', n.evidence.map(esc).join('<br>')));
+    p.appendChild(e);
+  }
+}
+
+function renderPath() {
+  const box = $('#pathstrip');
+  const p = activePath();
+  box.classList.toggle('on', !!p);
+  if (!p) return;
+  const i = p.nodes.indexOf(cur);
+  $('#path-note').innerHTML = '<b>' + esc(p.name) + '</b> — ' + esc(p.note)
+    + (i >= 0 ? '　（第 ' + (i + 1) + ' / ' + p.nodes.length + ' 站）' : '');
+  const steps = $('#path-steps');
+  steps.innerHTML = '';
+  p.nodes.forEach((id, k) => {
+    if (k) steps.appendChild(el('span', 'sep', '→'));
+    const s = el('span', 'step' + (id === cur ? ' now' : ''), esc(N[id].title));
+    s.onclick = () => go(id);
+    steps.appendChild(s);
+  });
+  $('#prev').disabled = i <= 0;
+  $('#next').disabled = i >= p.nodes.length - 1;
+  $('#prev').onclick = () => i > 0 && go(p.nodes[i - 1]);
+  $('#next').onclick = () => i >= 0 && i < p.nodes.length - 1 ? go(p.nodes[i + 1]) : go(p.nodes[0]);
+}
+
+function renderPaths() {
+  const box = $('#paths');
+  DATA.paths.forEach((p) => {
+    const b = el('button', 'pill' + (p.id === pathId ? ' on' : ''), esc(p.name));
+    b.onclick = () => { location.search = (p.id === pathId) ? '' : '?path=' + p.id; };
+    box.appendChild(b);
+  });
+}
+
+document.getElementById('doc-title').textContent = N[DATA.root].title + ' · 架构下钻';
+document.getElementById('foot').textContent = Object.keys(N).length + ' 个节点 · ' + DATA.paths.length + ' 条跨层路径 · 每个节点答三问：边界、契约、演化。';
+renderPaths();
+render();
+window.addEventListener('hashchange', () => {
+  const id = location.hash.startsWith('#/') ? location.hash.slice(2) : DATA.root;
+  if (N[id] && id !== cur) { cur = id; render(); }
+});
+</script>
+</body>
+</html>

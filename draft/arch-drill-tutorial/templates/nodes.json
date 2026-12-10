@@ -1,0 +1,161 @@
+{
+  "root": "demo-system",
+  "nodes": {
+    "demo-system": {
+      "title": "示例系统",
+      "scale": "系统",
+      "view": "structure",
+      "oneLine": "一句话说清这个系统把什么变成什么",
+      "boundary": {
+        "does": "它替使用方做掉了什么",
+        "not": "它明确不负责的部分"
+      },
+      "contract": {
+        "in": [
+          "使用方输入"
+        ],
+        "out": [
+          "使用方拿到的结果"
+        ]
+      },
+      "decisions": [
+        {
+          "what": "这样切分的理由",
+          "why": "具体收益",
+          "cost": "读者会踩到的具体代价"
+        }
+      ],
+      "stop": "能说出这个系统解决什么问题、边界在哪",
+      "children": [
+        "demo-module-a",
+        "demo-module-b",
+        "demo-module-c"
+      ],
+      "evidence": [
+        "docs/design.md:1"
+      ]
+    },
+    "demo-module-a": {
+      "title": "模块 A",
+      "scale": "模块",
+      "view": "sequence",
+      "oneLine": "这个模块负责的那一段",
+      "boundary": {
+        "does": "负责什么",
+        "not": "不负责什么"
+      },
+      "contract": {
+        "in": [
+          "上游给的"
+        ],
+        "out": [
+          "给下游的"
+        ]
+      },
+      "decisions": [
+        {
+          "what": "为什么这一段单独成一个模块",
+          "why": "具体收益",
+          "cost": "读者会踩到的具体代价"
+        }
+      ],
+      "stop": "能说出这一段失败时把什么交回给谁",
+      "evidence": [
+        "path/to/file.ts:42"
+      ],
+      "children": []
+    },
+    "demo-module-b": {
+      "title": "模块 B",
+      "scale": "模块",
+      "view": "decision",
+      "oneLine": "这个模块负责的那一段",
+      "boundary": {
+        "does": "负责什么",
+        "not": "不负责什么"
+      },
+      "contract": {
+        "in": [
+          "上游给的"
+        ],
+        "out": [
+          "给下游的"
+        ]
+      },
+      "decisions": [
+        {
+          "what": "为什么选这个方案",
+          "why": "具体收益",
+          "cost": "读者会踩到的具体代价"
+        }
+      ],
+      "stop": "能说出它的判据与失败口径",
+      "evidence": [
+        "path/to/config.yaml"
+      ],
+      "children": []
+    },
+    "demo-module-c": {
+      "title": "模块 C",
+      "scale": "模块",
+      "view": "structure",
+      "oneLine": "这个模块负责的那一段",
+      "boundary": {
+        "does": "负责什么",
+        "not": "不负责什么"
+      },
+      "contract": {
+        "in": [
+          "上游给的"
+        ],
+        "out": [
+          "给下游的"
+        ]
+      },
+      "decisions": [
+        {
+          "what": "为什么这样切",
+          "why": "具体收益",
+          "cost": "读者会踩到的具体代价"
+        }
+      ],
+      "stop": "能说出它和其他模块的边界",
+      "evidence": [
+        "path/to/file.ts:1"
+      ],
+      "children": []
+    }
+  },
+  "paths": [
+    {
+      "id": "change",
+      "name": "加一处",
+      "nodes": [
+        "demo-system",
+        "demo-module-a",
+        "demo-module-b"
+      ],
+      "note": "新增一个字段要经过哪里"
+    },
+    {
+      "id": "debug",
+      "name": "排一障",
+      "nodes": [
+        "demo-module-b",
+        "demo-module-c",
+        "demo-system"
+      ],
+      "note": "报错时从哪里查起"
+    },
+    {
+      "id": "rule",
+      "name": "改一规则",
+      "nodes": [
+        "demo-system",
+        "demo-module-c",
+        "demo-module-a"
+      ],
+      "note": "规则改了会影响谁"
+    }
+  ]
+}
