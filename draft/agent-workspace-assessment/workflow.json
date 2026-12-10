@@ -1,0 +1,104 @@
+{
+  "name": "agent-workspace-assessment",
+  "version": "0.2.0",
+  "level": "L2",
+  "entry": "S0",
+  "description": "单环境串行图：评估取证与计分在前，建设两步可跳过，最后出报告并移交。",
+  "artifacts": {
+    "targetEnv": { "type": "object", "writer": "S0", "readers": ["S1", "S2", "S3", "S5", "S6"], "required": true },
+    "scopeDecision": { "type": "object", "writer": "S0", "readers": ["S1", "S3", "STOP-1"], "required": true },
+    "modeDecision": { "type": "enum", "writer": "S0", "readers": ["S1", "S4", "S6"], "required": true },
+    "testPlan": { "type": "object", "writer": "S1", "readers": ["STOP-1", "S2"], "required": true },
+    "planApproved": { "type": "boolean", "writer": "STOP-1", "readers": ["S2"], "required": true },
+    "findings": { "type": "array", "writer": "S2", "readers": ["S3", "S6"], "required": true },
+    "scorecard": { "type": "object", "writer": "S3", "readers": ["S4", "S6", "STOP-2"], "required": true },
+    "gradeDecision": { "type": "object", "writer": "S3", "readers": ["S4", "S6"], "required": true },
+    "buildPlan": { "type": "object", "writer": "S4", "readers": ["S5", "S6"], "required": false },
+    "scaffoldResult": { "type": "object", "writer": "S5", "readers": ["S6"], "required": false },
+    "report": { "type": "object", "writer": "S6", "readers": ["STOP-2", "S7"], "required": true },
+    "publishApproved": { "type": "boolean", "writer": "STOP-2", "readers": ["S7"], "required": true },
+    "delivered": { "type": "boolean", "writer": "S7", "readers": [], "required": true }
+  },
+  "nodes": [
+    {
+      "id": "S0",
+      "type": "program",
+      "title": "接收与边界",
+      "call": "工作流/接收与边界/sop.md",
+      "writes": ["targetEnv", "scopeDecision", "modeDecision"],
+      "reads": []
+    },
+    {
+      "id": "S1",
+      "type": "program",
+      "title": "测试设计",
+      "call": "工作流/测试设计/sop.md",
+      "writes": ["testPlan"],
+      "reads": ["targetEnv", "scopeDecision", "modeDecision"]
+    },
+    {
+      "id": "STOP-1",
+      "type": "stop",
+      "title": "方案确认",
+      "requires": "planApproved",
+      "writes": ["planApproved"],
+      "reads": ["testPlan", "scopeDecision"]
+    },
+    {
+      "id": "S2",
+      "type": "program",
+      "title": "实测取证",
+      "call": "工作流/实测取证/sop.md",
+      "writes": ["findings"],
+      "reads": ["planApproved", "testPlan", "targetEnv"]
+    },
+    {
+      "id": "S3",
+      "type": "program",
+      "title": "计分与判级",
+      "call": "工作流/计分与判级/sop.md",
+      "writes": ["scorecard", "gradeDecision"],
+      "reads": ["findings", "scopeDecision", "targetEnv"]
+    },
+    {
+      "id": "S4",
+      "type": "program",
+      "title": "差距与建设方案",
+      "call": "工作流/差距与建设方案/sop.md",
+      "writes": ["buildPlan"],
+      "reads": ["gradeDecision", "scorecard", "modeDecision"]
+    },
+    {
+      "id": "S5",
+      "type": "program",
+      "title": "脚手架落地",
+      "call": "工作流/脚手架落地/sop.md",
+      "writes": ["scaffoldResult"],
+      "reads": ["buildPlan", "targetEnv"]
+    },
+    {
+      "id": "S6",
+      "type": "program",
+      "title": "报告生成",
+      "call": "工作流/报告生成/sop.md",
+      "writes": ["report"],
+      "reads": ["findings", "scorecard", "gradeDecision", "buildPlan", "scaffoldResult", "targetEnv", "modeDecision"]
+    },
+    {
+      "id": "STOP-2",
+      "type": "stop",
+      "title": "移交确认",
+      "requires": "publishApproved",
+      "writes": ["publishApproved"],
+      "reads": ["report", "scorecard"]
+    },
+    {
+      "id": "S7",
+      "type": "program",
+      "title": "归档移交",
+      "call": "工作流/归档移交/sop.md",
+      "writes": ["delivered"],
+      "reads": ["report", "publishApproved"]
+    }
+  ]
+}
