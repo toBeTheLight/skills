@@ -59,7 +59,7 @@
 
 ### 3.2 架构图（Architecture）
 - 容器：大 rect，rx 12，1px `--line`
-- 子块：rect rx 8，每块一个语义色（蓝=内核、绿=工作台、橙=脚手架、紫=抽象）
+- 子块：rect rx 8，每块一个语义色（蓝=服务端/主结构、绿=客户端、橙=构建工具、紫=抽象）
 - 子块内：标题 17px 粗体，说明 15px，位置 14px 等宽
 - 块间距 ≥24px
 
@@ -104,7 +104,7 @@
 
 本文件列出"是什么"（令牌/组件/验收），但**系统性设计的起点是"为什么"**——见同目录 `设计概念-技术蓝图.md`。
 
-关键要求：不要逐处微调。先陈述设计概念与原则，再从原则推导令牌与组件；所有图由 `scripts/render_diagrams.py` 的图元系统生成，不手绘。产物是系统的必然结果，不是逐个修出来的。
+关键要求：不要逐处微调。先陈述设计概念与原则，再从原则推导令牌与组件；所有图由 `scripts/render_figures.py` 按 `figures.json` 生成，不手绘。产物是系统的必然结果，不是逐个修出来的。
 
 ## 课程式呈现（用户选定形态：跟着走完）
 
@@ -120,7 +120,7 @@
 
 ## 图文分工：不要复述图（用户反馈"有图了为什么还大段文字"）
 
-**认知过载的根因**：图和文字讲同一件事。图说"入口项：请求上下文"，卡片又说"设置 请求上下文 的 URL、日志…"——读者读两遍。
+**认知过载的根因**：图和文字讲同一件事。图说「入口项：请求上下文」，卡片又说「设置上下文的 URL、日志…」——读者读两遍。
 
 **正确分工**：
 - 图负责「是什么」：顺序、职责、交接 —— 已完整表达，不再用文字复述
@@ -131,16 +131,25 @@
 
 对应脚本：`scripts/progressive_disclosure.py`、`scripts/figure_text_split.py`、`scripts/dedupe_ids.py`。
 
-## 架构图渲染器（对应"架构图难看"）
+## 图渲染器
 
-架构图也必须有统一渲染器，不允许手写 SVG 逐个攒。原型：`scripts/render_arch.py`
-- `columns()` 三栏对照（拼图/职责/契约/依赖）
-- `stack()` 分层结构
-- `kernel()` 内核专用三层（服务形态 → 机制网格 → 缓存回退）
-- `cards()` 并列卡片
+图必须有统一渲染器，不允许手写 SVG 逐个攒。四个图元都在 `scripts/` 下：
+
+| 图元 | 脚本 | 用途 |
+|---|---|---|
+| `flow()` | `render_diagrams.py` | 流程图 / 步骤链（≤5 横排，wide ≤7） |
+| `columns()` | `render_arch.py` | 并列对照（职责 / 契约 / 依赖） |
+| `stack()` | `render_arch.py` | 分层结构（自上而下带箭头） |
+| `cards()` | `render_arch.py` | 并列卡片 |
+
+**图数据一律写在教程目录的 `figures.json`，不进脚本**——脚本里带任何具体项目的节点、路径或文案，等于把上一次的产物带进下一次。渲染命令：
+
+```bash
+python scripts/render_figures.py --base <教程目录>/sections --spec figures.json
+```
+
+`figures.json` 的形状见 `render_figures.py` 顶部注释：每条给 `file`、`anchor`（建议在章节里放 `<!-- FIG:<anchor> -->` 占位）、`type`，以及该图元需要的字段。渲染器按 anchor → 空 `<figure></figure>` → 第一个 `<figure>` 的顺序落位。
 
 规格：viewBox 1000；语义色只用于标题与描边，正文用 ink-2；节点 rx=8、描边 1.5；标题 17px、要点 14px；文字纵向均匀分布不挤顶；**图内不放证据编号**（只在图注给）。
 
-装配顺序（更新）：assemble → render_arch（可用时）→ courseify → progressive_disclosure → figure_text_split → dedupe_ids → check。
-
-定位图要按 figcaption 关键词，不要用数组索引——插入流程图后索引会漂移。
+装配顺序：assemble → 写 figures.json 并 render_figures → courseify → progressive_disclosure → figure_text_split → dedupe_ids → check。

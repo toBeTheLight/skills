@@ -1,6 +1,6 @@
 {
   "name": "tech-project-tutorial",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "level": "L2",
   "entry": "S0",
   "description": "设计期工具：盘点来源、挖掘证据、建模能力、生成教程、验收移交。节点按数组顺序执行。",

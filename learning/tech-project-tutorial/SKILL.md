@@ -1,7 +1,7 @@
 ---
 name: tech-project-tutorial
 displayName: "技术项目教程"
-version: "0.2.1"
+version: "0.2.2"
 scenario: "从用户提供的任意资料与代码库挖掘事实，生成可培训新人的能力教程 HTML"
 description: "把用户提供的文档、知识库、代码仓库、网页、表格或对话记录，转化为一份零基础可学的能力教程：先盘点与交叉验证证据，再建模能力、决策、流程、扩展机制、runbook、稳定性与测试，最后产出带图、练习和检查点的 HTML 教程。用户说「技术项目教程」「项目接手文档」「上手教程」「教程发掘」「能力教程」时使用。只接工程系统类主题：来源必须能指到位置（代码行、配置键、日志时间戳、设计文档段落）。不接观点、政策、营销、纯制度流程与软技能。不预制来源，来源缺失时停止索要。"
 ---
@@ -156,7 +156,7 @@ L3 必须在教程里显式画出分支、并行、汇合、部分成功与补�
 ### S3 生成教程产物
 
 - **输入**：已确认的 `coveragePlan`、`evidenceLedger`、`capabilityModel`、`targetTutorial`。
-- **动作**：先写输出目录下的 `chapters.json`（`shape`、可选 `pack` 三件套、每章目标与证据），再用 `scripts/assemble_tutorial.py` 按 `chapters.json` 渲染 `assets/tutorial-template.html` 生成 HTML；若形态为课程式，再运行 `scripts/courseify.py` 加课程首页/阶段路径/轻量章节头/阶段交接/结课标准；随后按固定顺序运行 `scripts/progressive_disclosure.py` → `scripts/figure_text_split.py` → `scripts/dedupe_ids.py` 做图文分工（有图的章节不复述流程，只留失败与代码位置表）与 ID 去重；证据账本随包输出；所有图内文字、章节、练习必须由证据填充。
+- **动作**：先写输出目录下的 `chapters.json`（`shape`、可选 `pack` 三件套、可选 `course` 课程外壳、每章目标与证据），再用 `scripts/assemble_tutorial.py` 按 `chapters.json` 渲染 `assets/tutorial-template.html` 生成 HTML；图统一写进 `figures.json` 并运行 `scripts/render_figures.py --base <out>/sections --spec figures.json` 生成（脚本里不得内置任何具体项目的图数据）；若形态为课程式，再运行 `scripts/courseify.py` 加课程首页/阶段路径/轻量章节头/阶段交接/结课标准——外壳内容全部来自 `chapters.json` 的 `course` 块，缺该块时不生成学习路径与结课卡片；随后按固定顺序运行 `scripts/progressive_disclosure.py` → `scripts/figure_text_split.py` → `scripts/dedupe_ids.py` 做图文分工与 ID 去重；证据账本随包输出；所有图内文字、章节、练习必须由证据填充。
 - **UI 呈现**：内容组成由本技能规范；**视觉呈现先读 `references/呈现/设计概念-技术蓝图.md`（概念与原则），再读 `references/呈现/教程UI设计系统.md`（令牌与组件）**——先有概念推导，不逐处微调；生成前先读它们，按其中的设计令牌、字号阶梯、画布规范（所有 SVG viewBox 宽度固定 1000）、三类图组件（流程/架构/泳道）与图注规范实现。不得逐处微调字号颜色；图内最小字号 14px、所有文本对比度 ≥4.5:1。
 - **产出**：`output`。
 - **判定**：`chapters.json` 与 HTML 章节不一致、占位符未替换、来源 ID 不存在、图与主文不一致 → 回本步修正。
