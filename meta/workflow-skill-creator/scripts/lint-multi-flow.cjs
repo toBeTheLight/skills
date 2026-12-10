@@ -41,7 +41,7 @@ if (has(flowsPath)) {
 const names = Object.keys(flows)
 if (!names.length) err('flows.json 没有流程')
 
-const TYPES = new Set(['program', 'stop', 'parallel', 'join', 'compensate', 'gate'])
+const TYPES = new Set(['program', 'stop', 'branch', 'parallel', 'join', 'compensate', 'gate'])
 const seenIds = new Map()
 const nodeDocs = new Set()
 const SECTIONS = ['适用', '输入', '产出', '不适用', '前提', '判据', '在制品', '作业流程', '异常', '输出与痕迹', '验收', '资源索引']

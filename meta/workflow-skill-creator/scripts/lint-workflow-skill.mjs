@@ -3,10 +3,11 @@
  * Workflow Skill 校验器
  * 用法: node scripts/lint-workflow-skill.mjs <skill-dir>
  *
- * 检查三层：
- * 1. 结构：front matter、行数、骨架、孤儿与反向引用、白名单
- * 2. 图：workflow.json 的节点、边、并行、汇合、补偿、幂等
- * 3. 一致性：workflow.json ↔ SKILL.md ↔ 工作流 sop ↔ .publishfiles
+ * 检查四层：
+ * 1. 结构与预算：front matter、主文件核心章节与行数、SOP 骨架与子文档边界、体积预算、白名单
+ * 2. 图：workflow.json 的节点、边、phases、并行、汇合、补偿、幂等
+ * 3. 一致性：workflow.json ↔ SKILL.md ↔ 工作流 sop（含写集） ↔ .publishfiles
+ * 4. 引用完整性：孤儿文档、Markdown 断链、运行文档反链 dev/ 检查
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -47,6 +48,52 @@ function walk (dir) {
   return out
 }
 
+/** 去除 Markdown 围栏代码块内容，避免示例代码中的虚构路径触发断链或反链误报 */
+function stripFencedCode (mdText) {
+  return mdText.replace(/^```[\s\S]*?^```/gm, '')
+}
+
+function hasPlaceholder (p) {
+  return /[<>{}*]/.test(p) || p.startsWith('vendor/')
+}
+
+function checkDocLinks (relPath, rawText) {
+  const prose = stripFencedCode(rawText)
+  const fileDir = path.dirname(path.join(root, relPath))
+
+  // 1) 反引号中的显式路径（相对 skill 根）
+  const codePathRe = /`((?:工作流|references|scripts|templates|tools)\/[^`\s)]+\.(?:md|json|mjs|cjs|js|vue|sh))`/g
+  for (const m of prose.matchAll(codePathRe)) {
+    const ref = m[1]
+    if (hasPlaceholder(ref)) continue
+    if (!exists(path.join(root, ref))) {
+      err(`${relPath}: 断链引用 ${ref}`)
+    }
+  }
+
+  // 2) Markdown 链接 [text](target)
+  const mdLinkRe = /\]\(([^)#\s]+(?:\.(?:md|json|mjs|cjs|js|vue|sh)))\)/g
+  for (const m of prose.matchAll(mdLinkRe)) {
+    const ref = m[1]
+    if (/^(?:https?:|mailto:|#)/.test(ref) || hasPlaceholder(ref)) continue
+    if (ref.startsWith('dev/') || /(?:^|\/)dev\//.test(ref)) {
+      err(`${relPath}: 运行文档不得引用 dev/ 下文件（${ref}）`)
+      continue
+    }
+    const resolved = path.resolve(fileDir, ref)
+    if (!exists(resolved)) {
+      err(`${relPath}: Markdown 断链 (${ref})`)
+    }
+  }
+
+  // 3) 运行文档反引号引用 dev/ 具体文件（允许泛指目录 `dev/` 说明设计材料去向）
+  const devFileRe = /`(dev\/[^`\s)]+\.[a-z0-9]+)`/gi
+  for (const m of prose.matchAll(devFileRe)) {
+    if (hasPlaceholder(m[1])) continue
+    err(`${relPath}: 运行文档不得引用 dev/ 下具体文件（${m[1]}）`)
+  }
+}
+
 const skillPath = readSkillFile()
 if (!skillPath) {
   console.error(`[ERROR] ${root} 下没有 SKILL.md`)
@@ -57,7 +104,7 @@ const skillBase = path.basename(skillPath)
 const dirName = path.basename(root)
 const lines = body.split('\n')
 
-// ---------- 1. front matter 与规模 ----------
+// ---------- 1. front matter、核心章节与规模 ----------
 if (lines[0].trim() !== '---') err(`${skillBase}: 缺少 front matter`)
 const close = lines.indexOf('---', 1)
 if (close < 0) err(`${skillBase}: front matter 未闭合`)
@@ -77,6 +124,17 @@ if (fmDesc && fmDesc.includes('\n')) err(`${skillBase}: description 必须单行
 if (lines.length > 500) err(`${skillBase}: ${lines.length} 行，超过 500 行硬上限`)
 else if (lines.length > 300) info(`${skillBase}: ${lines.length} 行，建议压到 300 行内`)
 if (/TODO|TBD|FIXME/.test(body)) err(`${skillBase}: 存在未完成标记（TODO/TBD/FIXME）`)
+
+const skillHeads = [...body.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1].trim())
+for (const reqHead of ['在制品', '作业流程']) {
+  if (!skillHeads.some((h) => h.startsWith(reqHead))) {
+    err(`${skillBase}: 缺少核心章节「## ${reqHead}」`)
+  }
+}
+if (!skillHeads.some((h) => h.startsWith('异常') || h.startsWith('失败路由'))) {
+  err(`${skillBase}: 缺少失败路由章节（## 异常与失败返回 或 ## 失败路由）`)
+}
+checkDocLinks(skillBase, body)
 
 // ---------- 2. workflow.json ----------
 const graphPath = path.join(root, 'workflow.json')
@@ -117,6 +175,31 @@ if (graph) {
   }
   nodeMap = new Map(nodes.filter((n) => n.id).map((n) => [n.id, n]))
   if (!nodeMap.has(graph.entry)) err(`entry 指向不存在的节点：${graph.entry}`)
+
+  // 可选 phases 宏观阶段分组校验
+  if (graph.phases !== undefined) {
+    if (!Array.isArray(graph.phases) || graph.phases.length === 0) {
+      err('workflow.json phases 必须是非空数组')
+    } else {
+      const covered = new Set()
+      for (const ph of graph.phases) {
+        if (!ph || typeof ph !== 'object' || !ph.id || !ph.title || !Array.isArray(ph.nodes) || !ph.nodes.length) {
+          err('workflow.json phases 每项必须包含 id、title 与非空 nodes 数组')
+          continue
+        }
+        for (const nid of ph.nodes) {
+          if (!nodeMap.has(nid)) err(`phase ${ph.id} 引用了不存在的节点：${nid}`)
+          else if (covered.has(nid)) err(`节点 ${nid} 在多个 phase 中重复归组`)
+          else covered.add(nid)
+        }
+      }
+      for (const n of nodes) {
+        if (n.id && n.type !== 'compensate' && !covered.has(n.id)) {
+          err(`主链节点 ${n.id} 未被任何 phase 覆盖`)
+        }
+      }
+    }
+  }
 
   const artifacts = graph.artifacts && typeof graph.artifacts === 'object' ? graph.artifacts : {}
   if (!Object.keys(artifacts).length) err('workflow.json 没有 artifacts（在制品契约）')
@@ -159,6 +242,14 @@ if (graph) {
 
   // 节点类型专项
   const byType = (t) => nodes.filter((n) => n.type === t)
+  if (byType('stop').length > 0) {
+    const hasStopSection = skillHeads.some((h) => h.startsWith('停点'))
+    const hasStopSubHeads = byType('stop').every((s) => new RegExp(`^###\\s+${s.id}\\b`, 'm').test(body))
+    if (!hasStopSection && !hasStopSubHeads) {
+      err(`${skillBase}: 存在 stop 节点但缺少「## 停点及话术」或对应停点步骤章节`)
+    }
+  }
+
   for (const n of nodes) {
     if (!n.id) continue
     if (n.type === 'program' || n.type === 'compensate') {
@@ -198,7 +289,6 @@ if (graph) {
         const iMax = Math.max(...kids.map((c) => nodes.findIndex((x) => x.id === c)))
         if (iJoin <= iMax) err(`并行组 ${n.id} 的 join 必须排在所有子节点之后`)
       }
-      // 写集两两不相交
       for (let i = 0; i < kids.length; i++) {
         for (let k = i + 1; k < kids.length; k++) {
           const a = nodeMap.get(kids[i])
@@ -301,37 +391,76 @@ if (graph) {
   }
 }
 
-// ---------- 3. 工作流 sop 骨架 ----------
+// ---------- 3. 工作流 sop 骨架、节点内子文档、references 与体积预算 ----------
 const SECTIONS = ['适用', '输入', '产出', '不适用', '前提', '判据', '在制品', '作业流程', '异常', '输出与痕迹', '验收', '资源索引']
 const STEP_FIELDS = ['输入', '动作', '产出', '判定', '下一步']
 const docRoots = ['工作流', 'references'].filter((d) => exists(path.join(root, d)))
 const refFiles = docRoots.flatMap((d) => walk(path.join(root, d))).filter((f) => f.endsWith('.md'))
-const sopTexts = new Map()
+const workflowTexts = new Map()
 
 for (const f of refFiles) {
   const relPath = rel(f)
   const text = fs.readFileSync(f, 'utf8')
-  const isSop = /^工作流\/[^/]+\/sop\.md$/.test(relPath)
-  if (isSop) sopTexts.set(relPath, text)
+  const docLines = text.split('\n')
+  const isWorkflowDoc = relPath.startsWith('工作流/')
+  const isMainSop = /^工作流\/[^/]+\/sop\.md$/.test(relPath)
+  const isWorkflowSubDoc = isWorkflowDoc && !isMainSop
 
-  if (isSop) {
+  if (isWorkflowDoc) workflowTexts.set(relPath, text)
+  checkDocLinks(relPath, text)
+
+  if (isMainSop) {
     const heads = [...text.matchAll(/^##\s+(.+)$/gm)].map((m) => m[1].trim())
     const missing = SECTIONS.filter((s) => !heads.some((h) => h.startsWith(s)))
     if (missing.length) err(`${relPath}: 缺少章节 ${missing.join(' / ')}`)
+    if (docLines.length > 140) {
+      warn(`${relPath}: ${docLines.length} 行（>140），建议拆分为轻量路由 sop.md + 同目录互斥/轻重子文档`)
+    }
     for (const chunk of text.split(/^###\s+(?=\d)/m).slice(1)) {
       const title = chunk.split('\n')[0].trim()
       const lack = STEP_FIELDS.filter((k) => !chunk.includes(k))
       if (lack.length) warn(`${relPath}: 步骤「${title}」缺少字段：${lack.join(' / ')}`)
     }
-    if (/STOP-\d/.test(text)) err(`${relPath}: 工作流不得引用主文件停点编号`)
-    // 账本 id 与节点 id 同名：允许引用「本节点自己」的 id，引用别人的才告警
-    const ownId = nodes.find((n) => n.call === relPath)?.id
-    const foreign = [...new Set([...text.matchAll(/\bS\d+\b/g)].map((m) => m[0]))].filter((id) => id !== ownId)
-    if (foreign.length) warn(`${relPath}: 引用了主流程其他节点编号 ${foreign.join(', ')}`)
-    const own = relPath.split('/')[1]
-    for (const m of text.matchAll(/工作流\/([^/\s`]+)\//g)) {
+
+    // 核对 SOP「在制品」写行与 workflow.json 对应节点 writes 双向一致性（仅在写行声明了反引号字段名时启用）
+    const ownNode = nodes.find((n) => n.call === relPath)
+    if (ownNode && Array.isArray(ownNode.writes) && ownNode.writes.length > 0) {
+      const artMatch = text.match(/^##\s+在制品[\s\S]*?(?=^##\s+|\Z)/m)
+      if (artMatch) {
+        const writeLine = artMatch[0].match(/^\s*[-*]\s*写[：:].+$/m)
+        if (writeLine) {
+          const declaredInSop = [...writeLine[0].matchAll(/`([a-zA-Z_][a-zA-Z0-9_]*)`/g)].map((m) => m[1])
+          if (declaredInSop.length > 0) {
+            for (const w of ownNode.writes) {
+              if (!declaredInSop.includes(w)) {
+                err(`${relPath}: 「在制品」写集缺少 workflow.json 声明字段 ${w}`)
+              }
+            }
+            for (const d of declaredInSop) {
+              if (!ownNode.writes.includes(d)) {
+                err(`${relPath}: 「在制品」写集声明了 workflow.json 未归属本节点的字段 ${d}`)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 主 SOP 与同工作流目录内子文档均须遵守：禁 STOP 编号、禁跨工作流引用
+  if (isMainSop || isWorkflowSubDoc) {
+    const prose = stripFencedCode(text)
+    if (/STOP-\d/.test(prose)) err(`${relPath}: 工作流不得引用主文件停点编号`)
+    const ownDir = relPath.split('/')[1]
+    const ownNode = nodes.find((n) => n.call === `工作流/${ownDir}/sop.md`)
+    const ownId = ownNode?.id
+    if (isMainSop) {
+      const foreign = [...new Set([...prose.matchAll(/\bS\d+\b/g)].map((m) => m[0]))].filter((id) => id !== ownId)
+      if (foreign.length) warn(`${relPath}: 引用了主流程其他节点编号 ${foreign.join(', ')}`)
+    }
+    for (const m of prose.matchAll(/工作流\/([^/\s`]+)\//g)) {
       if (m[1].startsWith('<')) continue
-      if (m[1] !== own) err(`${relPath}: 工作流不得引用其他工作流（${m[0]}）`)
+      if (m[1] !== ownDir) err(`${relPath}: 工作流不得引用其他工作流（${m[0]}）`)
     }
   }
 
@@ -339,6 +468,12 @@ for (const f of refFiles) {
     if (/^##\s+作业流程/m.test(text)) err(`${relPath}: references 不得包含 ## 作业流程`)
     if (/\]\([^)]*工作流\//.test(text) || /见\s*`?工作流\//.test(text)) {
       err(`${relPath}: references 不得把工作流当依赖引用`)
+    }
+    if (docLines.length > 250) {
+      const top = docLines.slice(0, 40).join('\n')
+      if (!/(跳查|速查|目录|导览|索引)/.test(top)) {
+        warn(`${relPath}: ${docLines.length} 行（>250）且顶部缺少按需跳查导览`)
+      }
     }
   }
   if (/\]\([^)]*SKILL\.md[^)]*\)/.test(text)) err(`${relPath}: 文档不得反向链接 SKILL.md`)
@@ -348,20 +483,34 @@ for (const f of refFiles) {
 const linkRe = /(?:工作流|references|scripts|templates|tools)\/[^\s`'"）)]+\.(?:json|mjs|cjs|js|md|vue)/g
 const mentions = new Set()
 for (const m of body.matchAll(linkRe)) mentions.add(m[0].replace(/[.。,；;]+$/, ''))
-const workflowText = [...sopTexts.values()].join('\n')
+const allWorkflowText = [...workflowTexts.values()].join('\n')
 
 for (const f of refFiles) {
   const relPath = rel(f)
-  let referenced = mentions.has(relPath) || workflowText.includes(relPath)
-  if (relPath.startsWith('工作流/') && /sop\.md$/.test(relPath)) referenced = body.includes(relPath)
-  if (!referenced) err(`${relPath}: 孤儿文档（未被 ${skillBase} 或任何工作流引用）`)
+  let referenced = mentions.has(relPath) || allWorkflowText.includes(relPath)
+  if (/^工作流\/[^/]+\/sop\.md$/.test(relPath)) {
+    referenced = body.includes(relPath)
+  } else if (relPath.startsWith('工作流/')) {
+    // 同工作流目录下的子文档可由本目录 sop.md（相对链接或全路径）或 SKILL.md 引用
+    const ownDir = relPath.split('/')[1]
+    const baseName = path.basename(relPath)
+    const ownSopText = workflowTexts.get(`工作流/${ownDir}/sop.md`) || ''
+    referenced =
+      body.includes(relPath) ||
+      ownSopText.includes(relPath) ||
+      ownSopText.includes(`./${baseName}`) ||
+      ownSopText.includes(`(${baseName})`)
+  }
+  if (!referenced) err(`${relPath}: 孤儿文档（未被 ${skillBase} 或所属工作流引用）`)
 }
 
 for (const f of walk(root)) {
   const relPath = rel(f)
   if (relPath.startsWith('工作流/') || relPath.startsWith('references/')) continue
   if (!/\/(scripts|templates)\//.test(`/${relPath}`)) continue
-  if (!mentions.has(relPath)) warn(`${relPath}: 未被 ${skillBase} 引用（孤儿候选）`)
+  if (!mentions.has(relPath) && !allWorkflowText.includes(relPath)) {
+    warn(`${relPath}: 未被 ${skillBase} 或工作流引用（孤儿候选）`)
+  }
 }
 
 // ---------- 5. 发布白名单 ----------
@@ -369,7 +518,10 @@ const pf = path.join(root, '.publishfiles')
 if (!exists(pf)) {
   err('缺少 .publishfiles')
 } else {
-  const entries = fs.readFileSync(pf, 'utf8').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const entries = fs.readFileSync(pf, 'utf8')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/#.*$/, '').trim())
+    .filter(Boolean)
   for (const e of entries) {
     if (e.startsWith('dev')) err(`.publishfiles 不得包含 dev：${e}`)
     if (!exists(path.join(root, e))) err(`.publishfiles 路径不存在：${e}`)

@@ -171,7 +171,7 @@ description: "把业务作业设计成Agent 可执行的工作流 Skill：先判
 - **产出**：`acceptance`。
 - **判定**：lint 有 error、图与主文件不一致、覆盖矩阵有未归属规则、剧本有未通过项 → 回 S3 修正；连续两次修不好则停止报告。
 - **下一步**：STOP-2。
-- **引用**：必读 `工作流/验收与打包/sop.md`、`references/验收/验收清单.md`；运行 `scripts/lint-workflow-skill.mjs`；使用 `templates/覆盖矩阵.md`、`templates/测试剧本.md`、`templates/交付报告.md`。
+- **引用**：必读 `工作流/验收与打包/sop.md`、`references/验收/验收清单.md`；运行 `scripts/lint-workflow-skill.mjs`（多流程包另运行 `scripts/lint-multi-flow.cjs`）；使用 `templates/覆盖矩阵.md`、`templates/测试剧本.md`、`templates/交付报告.md`。
 
 ### STOP-2 发布移交确认
 

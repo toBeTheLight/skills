@@ -4,21 +4,27 @@
   "level": "<L1|L2|L3>",
   "entry": "S0",
   "description": "<一句话说明这张图的性质>",
+  "phases": [
+    { "id": "P-1", "title": "<阶段一：接入与校验>", "nodes": ["S0", "P1", "S2", "S3", "J1", "G1", "STOP-1"] },
+    { "id": "P-2", "title": "<阶段二：执行与收尾>", "nodes": ["B1", "S6", "S7"] }
+  ],
   "artifacts": {
-    "<field>": { "type": "<string|number|boolean|object|array|enum>", "writer": "S0", "readers": ["S1"], "required": true },
+    "<field>": { "type": "<string|number|boolean|object|array|enum>", "writer": "S0", "readers": ["S2", "S3"], "required": true },
     "branchFieldA": { "type": "object", "writer": "S2", "readers": ["J1"], "required": true },
     "branchFieldB": { "type": "object", "writer": "S3", "readers": ["J1"], "required": true },
+    "gatePass": { "type": "boolean", "writer": "G1", "readers": ["STOP-1", "B1"], "required": true },
     "planApproved": { "type": "boolean", "writer": "STOP-1", "readers": ["S6"], "required": true },
     "failedItems": { "type": "array", "writer": "J1", "readers": ["STOP-1", "S7"], "required": true },
     "idempotencyKey": { "type": "string", "writer": "S0", "readers": ["S6"], "required": true, "role": "idempotency" },
-    "publishedVersion": { "type": "object", "writer": "S6", "readers": ["S7"], "required": true },
-    "rollbackResult": { "type": "object", "writer": "C1", "readers": ["S7"], "required": false }
+    "publishedVersion": { "type": "object", "writer": "S6", "readers": ["C1", "S7"], "required": true },
+    "rollbackResult": { "type": "object", "writer": "C1", "readers": ["S7"], "required": false },
+    "<auditField>": { "type": "object", "writer": "S7", "readers": [], "required": true }
   },
   "nodes": [
     {
       "id": "S0",
       "type": "program",
-      "title": "<业务动作>",
+      "title": "<薄入口：接入与读取>",
       "call": "工作流/<工序名>/sop.md",
       "writes": ["<field>", "idempotencyKey"],
       "reads": []
@@ -27,7 +33,7 @@
       "id": "P1",
       "type": "parallel",
       "title": "<并行组名>",
-      "children": ["S2", "S3", "S4"],
+      "children": ["S2", "S3"],
       "join": "J1",
       "over": "<集合字段，仅批量时填写>",
       "maxConcurrency": 4
@@ -37,7 +43,7 @@
       "type": "program",
       "title": "<分支动作>",
       "call": "工作流/<工序名>/sop.md",
-      "writes": ["<branchFieldA>"],
+      "writes": ["branchFieldA"],
       "reads": ["<field>"]
     },
     {
@@ -45,7 +51,8 @@
       "type": "program",
       "title": "<分支动作>",
       "call": "工作流/<工序名>/sop.md",
-      "writes": ["<branchFieldB>"],
+      "condition": "<可选判据；不满足时写空结果>",
+      "writes": ["branchFieldB"],
       "reads": ["<field>"]
     },
     {
@@ -58,12 +65,29 @@
       "reads": ["branchFieldA", "branchFieldB"]
     },
     {
+      "id": "G1",
+      "type": "gate",
+      "title": "<脚本闸门校验>",
+      "verify": "<校验命令，仅 exit 0 为通过>",
+      "writes": ["gatePass"],
+      "reads": []
+    },
+    {
       "id": "STOP-1",
       "type": "stop",
       "title": "<确认事项>",
       "requires": "planApproved",
       "writes": ["planApproved"],
-      "reads": ["<汇合结果字段>", "failedItems"]
+      "reads": ["gatePass", "failedItems"]
+    },
+    {
+      "id": "B1",
+      "type": "branch",
+      "title": "<条件选路>",
+      "guard": "gatePass == true",
+      "then": "S6",
+      "else": "S7",
+      "reads": ["gatePass"]
     },
     {
       "id": "S6",
@@ -81,7 +105,8 @@
       "title": "<撤销动作>",
       "for": "S6",
       "call": "工作流/<工序名>/sop.md",
-      "writes": ["rollbackResult"]
+      "writes": ["rollbackResult"],
+      "reads": ["publishedVersion"]
     },
     {
       "id": "S7",
@@ -89,7 +114,7 @@
       "title": "<记录与观测>",
       "call": "工作流/<工序名>/sop.md",
       "writes": ["<auditField>"],
-      "reads": ["publishedVersion", "rollbackResult"]
+      "reads": ["publishedVersion", "rollbackResult", "failedItems"]
     }
   ]
 }
