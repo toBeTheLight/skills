@@ -102,16 +102,16 @@ if (!skillPath) {
 const body = fs.readFileSync(skillPath, 'utf8')
 const skillBase = path.basename(skillPath)
 const dirName = path.basename(root)
-const lines = body.split('\n')
+const lines = body.split(/\r?\n/)
 
 // ---------- 1. front matter、核心章节与规模 ----------
-if (lines[0].trim() !== '---') err(`${skillBase}: 缺少 front matter`)
-const close = lines.indexOf('---', 1)
+if (lines[0].replace(/^\uFEFF/, '').trim() !== '---') err(`${skillBase}: 缺少 front matter`)
+const close = lines.findIndex((l, i) => i > 0 && l.trim() === '---')
 if (close < 0) err(`${skillBase}: front matter 未闭合`)
 const fm = close > 0 ? lines.slice(1, close) : []
 const field = (key) => {
-  const line = fm.find((l) => l.startsWith(`${key}:`))
-  return line ? line.slice(key.length + 1).trim() : ''
+  const line = fm.find((l) => l.trimStart().startsWith(`${key}:`))
+  return line ? line.trimStart().slice(key.length + 1).trim() : ''
 }
 const fmName = field('name').replace(/^["']|["']$/g, '')
 const fmDesc = field('description')
@@ -513,23 +513,9 @@ for (const f of walk(root)) {
   }
 }
 
-// ---------- 5. 发布白名单 ----------
-const pf = path.join(root, '.publishfiles')
-if (!exists(pf)) {
-  err('缺少 .publishfiles')
-} else {
-  const entries = fs.readFileSync(pf, 'utf8')
-    .split(/\r?\n/)
-    .map((l) => l.replace(/#.*$/, '').trim())
-    .filter(Boolean)
-  for (const e of entries) {
-    if (e.startsWith('dev')) err(`.publishfiles 不得包含 dev：${e}`)
-    if (!exists(path.join(root, e))) err(`.publishfiles 路径不存在：${e}`)
-  }
-  for (const must of ['SKILL.md', 'workflow.json']) {
-    if (!entries.includes(must)) err(`.publishfiles 必须包含 ${must}`)
-  }
-}
+// ---------- 5. 发布白名单：不再校验 ----------
+// 说明：`.publishfiles` 已从本仓库的 skill 约定中移除（2026-12-11）。
+// 若某个 skill 仍带着它，不再要求、也不校验其内容。
 
 // ---------- 输出 ----------
 console.log(`lint: ${root}`)
