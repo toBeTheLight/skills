@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>架构下钻图</title>
+<style>
+  :root {
+    --ink:#0b1120; --ink2:#334155; --ink3:#64748b; --line:#e2e8f0; --wash:#f8fafc;
+    --blue:#2563eb; --blue-bg:#eff6ff; --blue-bd:#bfdbfe;
+    --teal:#0f766e; --teal-bg:#f0fdfa; --teal-bd:#99f6e4;
+    --violet:#6d28d9; --violet-bg:#f5f3ff;
+    --amber:#b45309; --amber-bg:#fffbeb;
+    --red:#b91c1c;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.65 -apple-system,"Segoe UI","Noto Sans SC",sans-serif; color:var(--ink); background:#fff; }
+  .wrap { max-width:1240px; margin:0 auto; padding:24px 24px 72px; }
+
+  header.top { border-bottom:1px solid var(--line); padding-bottom:16px; margin-bottom:16px; }
+  header.top h1 { font-size:23px; margin:0 0 4px; }
+  header.top p { margin:0; color:var(--ink3); font-size:13.5px; }
+
+  .path-groups { display:flex; flex-direction:column; gap:8px; margin-top:14px; }
+  .paths { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .paths .label { font:600 11px/1 ui-monospace,monospace; letter-spacing:.5px; color:var(--ink3); min-width:64px; }
+  .pill { border:1px solid var(--line); border-radius:20px; padding:5px 12px; font-size:13px;
+          cursor:pointer; background:#fff; color:var(--ink2); transition:all .12s; }
+  .pill.kind-task:hover { border-color:var(--blue); color:var(--blue); }
+  .pill.kind-task.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .pill.kind-mechanism:hover { border-color:var(--teal); color:var(--teal); }
+  .pill.kind-mechanism.on { background:var(--teal); border-color:var(--teal); color:#fff; }
+
+  .pathstrip { margin:0 0 18px; padding:14px 16px; background:var(--blue-bg); border:1px solid var(--blue-bd);
+               border-radius:10px; display:none; }
+  .pathstrip.on { display:block; }
+  .pathstrip.is-mech { background:var(--teal-bg); border-color:var(--teal-bd); }
+  .pathstrip .top-row { display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .pathstrip .kind-badge { font:600 11px/1.6 ui-monospace,monospace; padding:1px 8px; border-radius:4px;
+                           background:#fff; color:var(--blue); border:1px solid var(--blue-bd); }
+  .pathstrip.is-mech .kind-badge { color:var(--teal); border-color:var(--teal-bd); }
+  .pathstrip .path-title { font-size:15.5px; font-weight:700; color:var(--ink); }
+  .pathstrip .progress { font:12px/1.6 ui-monospace,monospace; color:var(--ink3); }
+  .pathstrip .nav { margin-left:auto; display:flex; gap:6px; flex-wrap:wrap; }
+  .pathstrip .nav button { font-size:12.5px; padding:4px 10px; border-radius:6px; border:1px solid var(--blue-bd);
+                           background:#fff; color:var(--blue); cursor:pointer; }
+  .pathstrip.is-mech .nav button { border-color:var(--teal-bd); color:var(--teal); }
+  .pathstrip .nav button.exit { color:var(--ink3); border-color:var(--line); }
+  .pathstrip .nav button:disabled { opacity:.4; cursor:default; }
+  .pathstrip .note { margin-top:8px; font-size:13.5px; color:var(--ink2); line-height:1.65; }
+  .pathstrip .steps { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+  .pathstrip .step { font:12.5px/1.6 -apple-system,"Segoe UI","Noto Sans SC",sans-serif; background:#fff;
+                     border:1px solid var(--blue-bd); border-radius:6px; padding:3px 9px; cursor:pointer; color:var(--ink2); }
+  .pathstrip.is-mech .step { border-color:var(--teal-bd); }
+  .pathstrip .step:hover { border-color:var(--blue); color:var(--blue); }
+  .pathstrip.is-mech .step:hover { border-color:var(--teal); color:var(--teal); }
+  .pathstrip .step.now { background:var(--blue); border-color:var(--blue); color:#fff; font-weight:600; }
+  .pathstrip.is-mech .step.now { background:var(--teal); border-color:var(--teal); color:#fff; }
+  .pathstrip .sep { color:var(--ink3); font-size:12px; }
+  .pathstrip .step-detail { margin-top:10px; padding:10px 13px; background:#fff; border:1px solid var(--blue-bd);
+                            border-radius:8px; font-size:14px; line-height:1.7; color:var(--ink); }
+  .pathstrip.is-mech .step-detail { border-color:var(--teal-bd); }
+  .pathstrip .step-detail b { display:inline-block; margin-right:6px; color:var(--blue); }
+  .pathstrip.is-mech .step-detail b { color:var(--teal); }
+
+  nav.crumb { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:4px 0 10px;
+              font:13px/1.6 ui-monospace,monospace; color:var(--ink3); }
+  nav.crumb button { border:0; background:none; color:var(--blue); cursor:pointer; font:inherit; padding:0; }
+  nav.crumb button:hover { text-decoration:underline; }
+  nav.crumb .sep { color:var(--line); }
+
+  .scale-tag { flex:none; white-space:nowrap; font:600 10.5px/1.7 ui-monospace,monospace; padding:1px 7px; border-radius:4px; letter-spacing:.4px; }
+  .lv-0 { background:var(--blue-bg); color:var(--blue); }
+  .lv-1 { background:var(--teal-bg); color:var(--teal); }
+  .lv-2 { background:var(--violet-bg); color:var(--violet); }
+  .lv-3 { background:var(--amber-bg); color:var(--amber); }
+
+  .stage { display:flex; flex-direction:column; gap:20px; margin-top:8px; }
+
+  .canvas { border:1px solid var(--line); border-radius:10px; padding:18px 20px; background:#fff; }
+  .canvas-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:10px; flex-wrap:wrap; }
+  .canvas-head h2 { font-size:17px; margin:0; }
+  .canvas-head .meta { font:12px/1.6 ui-monospace,monospace; color:var(--ink3); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--ink3); margin-bottom:14px; align-items:center; }
+  .legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:5px; }
+
+  .frame { border:1.5px dashed #cbd5e1; border-radius:10px; padding:16px 14px 14px; position:relative; }
+  .frame::before { content:"静态包含"; position:absolute; top:-9px; left:14px; background:#fff; padding:0 6px;
+                   font:600 10.5px/1 ui-monospace,monospace; letter-spacing:.6px; color:var(--ink3); }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+
+  .seq { display:flex; align-items:stretch; gap:8px; overflow-x:auto; padding-bottom:4px; }
+  .seq .arrow { align-self:center; flex:none; color:var(--ink3); font-size:15px; font-weight:700; }
+  .seq .card { flex:1 1 180px; min-width:170px; }
+
+  .rows { display:flex; flex-direction:column; gap:8px; }
+  .rows .card { display:flex; gap:12px; align-items:flex-start; }
+  .rows .num { font:700 12px/1.9 ui-monospace,monospace; color:var(--ink3); min-width:20px; }
+
+  .card { position:relative; border:1px solid var(--line); border-radius:8px; padding:12px 14px; cursor:pointer;
+          background:#fff; transition:border-color .12s, box-shadow .12s, opacity .12s; }
+  .card:hover { border-color:var(--blue); box-shadow:0 2px 10px rgba(37,99,235,.10); }
+  .card .card-title { font-weight:700; font-size:14.5px; display:flex; align-items:flex-start; gap:8px; flex-wrap:wrap; line-height:1.45; }
+  .card .card-sub { font-size:12.5px; color:var(--ink3); margin-top:4px; }
+  .card .has-kids { flex:none; white-space:nowrap; font:600 10px/1.7 ui-monospace,monospace; color:var(--ink3); margin-left:auto; }
+  .card .onpath { flex:none; white-space:nowrap; font:600 10px/1.7 ui-monospace,monospace; color:var(--blue);
+                  background:var(--blue-bg); border-radius:3px; padding:0 5px; }
+  .card.in-path { border-color:var(--blue); box-shadow:0 0 0 2px rgba(37,99,235,.14); }
+  .card.in-path.is-mech { border-color:var(--teal); box-shadow:0 0 0 2px rgba(15,118,110,.14); }
+  .card.in-path.is-mech .onpath { color:var(--teal); background:var(--teal-bg); }
+  .card.dim { opacity:.32; }
+
+  .leaf-links { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; }
+  .leaf-links .block { margin:0; }
+
+  section.panel { border:1px solid var(--line); border-top:3px solid var(--ink); border-radius:10px;
+                  padding:20px 22px; background:#fff; }
+  .panel-head { margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  .panel-head h2 { font-size:19px; margin:0 0 4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .panel-head .one { font-size:14.5px; color:var(--ink2); margin:0; }
+
+  .panel-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px 24px; }
+  @media (max-width:820px){ .panel-grid { grid-template-columns:1fr; } }
+
+  .block { margin:0; }
+  .block h3 { font:600 11px/1 ui-monospace,monospace; letter-spacing:.7px; color:var(--ink3); margin:0 0 8px; }
+  .block p { margin:0; font-size:14px; color:var(--ink2); }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:560px){ .two { grid-template-columns:1fr; } }
+  .two .box { border:1px solid var(--line); border-radius:7px; padding:9px 11px; }
+  .two .box b { display:block; font-size:11px; color:var(--ink3); font-weight:600; margin-bottom:3px; letter-spacing:.4px; }
+  .two .box p { font-size:13.5px; }
+  .two .box.no { background:#fef2f2; border-color:#fecaca; }
+  .two .box.no b { color:var(--red); }
+
+  .contract-box { border:1px solid var(--line); border-radius:7px; padding:10px 12px; background:var(--wash); font-size:13.5px; line-height:1.7; }
+  .dec { border-left:2px solid var(--line); padding:2px 0 2px 12px; margin-bottom:10px; }
+  .dec:last-child { margin-bottom:0; }
+  .dec.mech-link { border-left-color:var(--teal); }
+  .dec.task-link { border-left-color:var(--blue); }
+  .dec b { font-size:14px; }
+  .dec p { font-size:13.5px; color:var(--ink2); margin:3px 0 0; }
+  .dec .cost { color:var(--amber); }
+  .stop-box { background:var(--wash); border:1px solid var(--line); border-radius:7px; padding:10px 12px; font-size:13.5px; margin-bottom:14px; }
+  .ev { font:12px/1.7 ui-monospace,monospace; color:var(--ink3); word-break:break-all; }
+
+  footer { margin-top:32px; border-top:1px solid var(--line); padding-top:14px; font-size:12px; color:var(--ink3); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <h1 id="doc-title"></h1>
+    <p>上方选「核心机制」或「任务排障」沿动态链路走，中间看静态架构图点方框下钻，下方读当前节点的三问与证据。</p>
+    <div class="path-groups" id="path-groups"></div>
+  </header>
+
+  <section class="pathstrip" id="pathstrip" aria-label="当前路径引导">
+    <div class="top-row">
+      <span class="kind-badge" id="path-kind"></span>
+      <span class="path-title" id="path-title"></span>
+      <span class="progress" id="path-progress"></span>
+      <div class="nav">
+        <button id="prev">← 上一站</button>
+        <button id="next">下一站 →</button>
+        <button id="exit-path" class="exit">退出路径</button>
+      </div>
+    </div>
+    <div class="note" id="path-note"></div>
+    <div class="steps" id="path-steps"></div>
+    <div class="step-detail" id="path-step-detail"></div>
+  </section>
+
+  <nav class="crumb" id="crumb"></nav>
+
+  <div class="stage">
+    <section class="canvas">
+      <div class="canvas-head">
+        <h2 id="canvas-title"></h2>
+        <span class="meta" id="canvas-meta"></span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div id="canvas"></div>
+    </section>
+
+    <section class="panel" id="panel" aria-label="当前节点详解"></section>
+  </div>
+
+  <footer id="foot"></footer>
+</div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const DATA = JSON.parse(document.getElementById('data').textContent);
+const N = DATA.nodes;
+const PATHS = DATA.paths || [];
+const SCALES = Array.isArray(DATA.scales) && DATA.scales.length >= 2
+  ? DATA.scales
+  : [...new Set(Object.values(N).map((x) => x.scale))];
+const LEVEL_COLORS = ['#2563eb', '#0f766e', '#6d28d9', '#b45309'];
+const VIEW = { structure: '结构 · 由哪些静态部件组成', sequence: '时序 · 一次运行怎么走', decision: '判定 · 什么条件下走哪支' };
+const KIND_LABEL = { mechanism: '核心机制', task: '任务排障' };
+
+function scaleLevel(scale) {
+  const idx = SCALES.indexOf(scale);
+  return idx >= 0 ? Math.min(idx, 3) : 0;
+}
+
+const parent = {};
+for (const [id, n] of Object.entries(N)) for (const c of (n.children || [])) parent[c] = id;
+
+const DESC = {};
+function descendants(id) {
+  if (DESC[id]) return DESC[id];
+  const s = new Set();
+  for (const c of (N[id].children || [])) { s.add(c); for (const x of descendants(c)) s.add(x); }
+  return (DESC[id] = s);
+}
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+const pathOf = (id) => { const out = [id]; let x = id; while (parent[x]) { x = parent[x]; out.unshift(x); } return out; };
+
+let cur = location.hash.startsWith('#/') ? location.hash.slice(2) : DATA.root;
+if (!N[cur]) cur = DATA.root;
+const qp = new URLSearchParams(location.search);
+let pathId = qp.get('path');
+if (pathId && !PATHS.some((x) => x.id === pathId)) pathId = null;
+
+function syncUrl() {
+  const url = new URL(location.href);
+  if (pathId) url.searchParams.set('path', pathId);
+  else url.searchParams.delete('path');
+  url.hash = '#/' + cur;
+  history.replaceState(null, '', url.toString());
+}
+
+function go(id) {
+  if (!N[id]) return;
+  cur = id;
+  syncUrl();
+  render();
+}
+
+function selectPath(id, jumpNodeId) {
+  if (id === pathId && !jumpNodeId) {
+    pathId = null;
+  } else {
+    pathId = id;
+    const p = activePath();
+    if (p) {
+      if (jumpNodeId && N[jumpNodeId]) cur = jumpNodeId;
+      else if (!p.nodes.includes(cur) && p.nodes.length) cur = p.nodes[0];
+    }
+  }
+  syncUrl();
+  renderPathPills();
+  render();
+}
+
+function activePath() { return PATHS.find((x) => x.id === pathId) || null; }
+
+function renderLegend(viewText) {
+  const box = $('#legend');
+  box.innerHTML = '';
+  SCALES.forEach((sc, idx) => {
+    const color = LEVEL_COLORS[Math.min(idx, LEVEL_COLORS.length - 1)];
+    box.appendChild(el('span', null, '<i style="background:' + color + '"></i>' + esc(sc)));
+  });
+  const v = el('span', null, esc(viewText));
+  v.style.marginLeft = 'auto';
+  box.appendChild(v);
+}
+
+function render() {
+  const node = N[cur];
+  const p = activePath();
+  const isMech = p && p.kind === 'mechanism';
+  const pathSet = p ? new Set(p.nodes) : null;
+  const hits = (id) => pathSet && (pathSet.has(id) || [...descendants(id)].some((x) => pathSet.has(x)));
+
+  const crumb = $('#crumb');
+  crumb.innerHTML = '';
+  pathOf(cur).forEach((id, i) => {
+    if (i) crumb.appendChild(el('span', 'sep', '›'));
+    const b = el('button', null, esc(N[id].title));
+    b.onclick = () => go(id);
+    crumb.appendChild(b);
+  });
+
+  const kids = node.children || [];
+  $('#canvas-title').textContent = node.title;
+  $('#canvas-meta').textContent = kids.length
+    ? (node.scale + ' · ' + kids.length + ' 个子节点')
+    : (node.scale + ' · 叶子节点（展开已止于此处）');
+  renderLegend(kids.length ? (VIEW[node.view] || '') : '已到叶子 · 下方读边界、契约与演化');
+
+  const canvas = $('#canvas');
+  canvas.innerHTML = '';
+  if (!kids.length) {
+    const leaf = el('div', 'leaf-links');
+    const relMech = PATHS.filter((x) => x.kind === 'mechanism' && x.nodes.includes(cur));
+    const relTask = PATHS.filter((x) => x.kind !== 'mechanism' && x.nodes.includes(cur));
+    if (relMech.length) {
+      const b = el('div', 'block');
+      b.appendChild(el('h3', null, '参与的核心机制（点击进入路径）'));
+      relMech.forEach((x) => {
+        const t = el('div', 'dec mech-link', '<b>' + esc(x.name) + '</b><p>' + esc(x.note) + '</p>');
+        t.style.cursor = 'pointer';
+        t.onclick = () => selectPath(x.id, cur);
+        b.appendChild(t);
+      });
+      leaf.appendChild(b);
+    }
+    if (relTask.length) {
+      const b = el('div', 'block');
+      b.appendChild(el('h3', null, '经过的任务排障路径（点击进入路径）'));
+      relTask.forEach((x) => {
+        const t = el('div', 'dec task-link', '<b>' + esc(x.name) + '</b><p>' + esc(x.note) + '</p>');
+        t.style.cursor = 'pointer';
+        t.onclick = () => selectPath(x.id, cur);
+        b.appendChild(t);
+      });
+      leaf.appendChild(b);
+    }
+    if (!relMech.length && !relTask.length) {
+      leaf.appendChild(el('p', 'one', '这是静态树叶子节点，目前不在跨层路径上，请直接阅读下方三问。'));
+    }
+    canvas.appendChild(leaf);
+  } else if (node.view === 'structure') {
+    const frame = el('div', 'frame');
+    const grid = el('div', 'grid');
+    kids.forEach((c) => grid.appendChild(card(c, hits, isMech)));
+    frame.appendChild(grid);
+    canvas.appendChild(frame);
+  } else if (node.view === 'sequence') {
+    const seq = el('div', 'seq');
+    kids.forEach((c, i) => {
+      if (i) seq.appendChild(el('span', 'arrow', '→'));
+      seq.appendChild(card(c, hits, isMech));
+    });
+    canvas.appendChild(seq);
+  } else {
+    const rows = el('div', 'rows');
+    kids.forEach((c, i) => {
+      const k = card(c, hits, isMech);
+      k.prepend(el('span', 'num', String(i + 1)));
+      rows.appendChild(k);
+    });
+    canvas.appendChild(rows);
+  }
+
+  renderPanel(node);
+  renderPathStrip();
+}
+
+function card(id, hits, isMech) {
+  const n = N[id];
+  const c = el('div', 'card');
+  const hot = hits(id);
+  if (pathId) {
+    c.classList.add(hot ? 'in-path' : 'dim');
+    if (hot && isMech) c.classList.add('is-mech');
+  }
+  const badge = (pathId && hot && !activePath().nodes.includes(id)) ? '<span class="onpath">路径经过</span>' : '';
+  const lv = scaleLevel(n.scale);
+  c.innerHTML = '<div class="card-title"><span class="scale-tag lv-' + lv + '">' + esc(n.scale) + '</span>'
+    + esc(n.title) + badge
+    + (n.children && n.children.length ? '<span class="has-kids">下钻 ' + n.children.length + '</span>' : '')
+    + '</div><div class="card-sub">' + esc(n.oneLine) + '</div>';
+  c.onclick = () => go(id);
+  return c;
+}
+
+function renderPanel(n) {
+  const p = $('#panel');
+  p.innerHTML = '';
+
+  const lv = scaleLevel(n.scale);
+  const head = el('div', 'panel-head');
+  head.innerHTML = '<h2><span class="scale-tag lv-' + lv + '">' + esc(n.scale) + '</span>' + esc(n.title) + '</h2>'
+    + '<p class="one">' + esc(n.oneLine) + '</p>';
+  p.appendChild(head);
+
+  const grid = el('div', 'panel-grid');
+
+  // 1. 边界
+  const b = el('div', 'block');
+  b.appendChild(el('h3', null, '边界'));
+  const two = el('div', 'two');
+  two.innerHTML = '<div class="box"><b>负责</b><p>' + esc(n.boundary.does) + '</p></div>'
+    + '<div class="box no"><b>不负责</b><p>' + esc(n.boundary.not) + '</p></div>';
+  b.appendChild(two);
+  grid.appendChild(b);
+
+  // 2. 契约
+  const c = el('div', 'block');
+  c.appendChild(el('h3', null, '契约'));
+  c.appendChild(el('div', 'contract-box',
+    '<b>进入：</b>' + esc((n.contract.in || []).join('、')) + '<br>'
+    + '<b>产出：</b>' + esc((n.contract.out || []).join('、'))));
+  grid.appendChild(c);
+
+  // 3. 演化决策
+  const d = el('div', 'block');
+  d.appendChild(el('h3', null, '演化 · 为什么这样切与代价'));
+  (n.decisions || []).forEach((x) => {
+    d.appendChild(el('div', 'dec', '<b>' + esc(x.what) + '</b><p>' + esc(x.why)
+      + '<br><span class="cost">代价：' + esc(x.cost) + '</span></p>'));
+  });
+  grid.appendChild(d);
+
+  // 4. 停止点 + 证据
+  const se = el('div', 'block');
+  se.appendChild(el('h3', null, '停在这里，你已经能'));
+  se.appendChild(el('div', 'stop-box', esc(n.stop)));
+  if (n.evidence && n.evidence.length) {
+    se.appendChild(el('h3', null, '代码与文档证据'));
+    se.appendChild(el('p', 'ev', n.evidence.map(esc).join('<br>')));
+  }
+  grid.appendChild(se);
+
+  p.appendChild(grid);
+}
+
+function renderPathStrip() {
+  const box = $('#pathstrip');
+  const p = activePath();
+  box.classList.toggle('on', !!p);
+  if (!p) return;
+  const isMech = p.kind === 'mechanism';
+  box.classList.toggle('is-mech', isMech);
+
+  const i = p.nodes.indexOf(cur);
+  $('#path-kind').textContent = KIND_LABEL[p.kind] || '路径';
+  $('#path-title').textContent = p.name;
+  $('#path-progress').textContent = i >= 0
+    ? ('第 ' + (i + 1) + ' / ' + p.nodes.length + ' 站')
+    : ('共 ' + p.nodes.length + ' 站 · 当前在路径外浏览');
+  $('#path-note').textContent = p.note;
+
+  const steps = $('#path-steps');
+  steps.innerHTML = '';
+  p.nodes.forEach((id, k) => {
+    if (k) steps.appendChild(el('span', 'sep', '→'));
+    const s = el('span', 'step' + (id === cur ? ' now' : ''), (k + 1) + '. ' + esc(N[id].title));
+    s.onclick = () => go(id);
+    steps.appendChild(s);
+  });
+
+  const detail = $('#path-step-detail');
+  if (i >= 0 && Array.isArray(p.stepNotes) && p.stepNotes[i]) {
+    detail.innerHTML = '<b>第 ' + (i + 1) + ' 站 · ' + esc(N[cur].title) + '</b>' + esc(p.stepNotes[i]);
+  } else if (i >= 0) {
+    detail.innerHTML = '<b>第 ' + (i + 1) + ' 站 · ' + esc(N[cur].title) + '</b>' + esc(N[cur].oneLine);
+  } else {
+    detail.innerHTML = '<b>提示</b>你正在自由查看静态节点「' + esc(N[cur].title) + '」。点上方任一步骤或点「下一站」即可回到路径第 1 站。';
+  }
+
+  $('#prev').disabled = i <= 0;
+  $('#next').disabled = i >= p.nodes.length - 1;
+  $('#prev').onclick = () => i > 0 && go(p.nodes[i - 1]);
+  $('#next').onclick = () => (i >= 0 && i < p.nodes.length - 1) ? go(p.nodes[i + 1]) : go(p.nodes[0]);
+  $('#exit-path').onclick = () => selectPath(pathId);
+}
+
+function renderPathPills() {
+  const host = $('#path-groups');
+  host.innerHTML = '';
+  const groups = [
+    { kind: 'mechanism', label: '核心机制' },
+    { kind: 'task', label: '任务排障' }
+  ];
+  groups.forEach((g) => {
+    const list = PATHS.filter((p) => (p.kind || 'task') === g.kind);
+    if (!list.length) return;
+    const row = el('div', 'paths');
+    row.appendChild(el('span', 'label', g.label));
+    list.forEach((p) => {
+      const b = el('button', 'pill kind-' + g.kind + (p.id === pathId ? ' on' : ''), esc(p.name));
+      b.onclick = () => selectPath(p.id);
+      row.appendChild(b);
+    });
+    host.appendChild(row);
+  });
+}
+
+const mechCount = PATHS.filter((p) => p.kind === 'mechanism').length;
+const taskCount = PATHS.filter((p) => p.kind !== 'mechanism').length;
+document.getElementById('doc-title').textContent = N[DATA.root].title + ' · 架构下钻';
+document.getElementById('foot').textContent = '层级：' + SCALES.join(' → ')
+  + ' · ' + Object.keys(N).length + ' 个静态节点 · ' + mechCount + ' 条核心机制 · ' + taskCount + ' 条任务排障。';
+renderPathPills();
+render();
+window.addEventListener('hashchange', () => {
+  const id = location.hash.startsWith('#/') ? location.hash.slice(2) : DATA.root;
+  if (N[id] && id !== cur) { cur = id; render(); }
+});
+</script>
+</body>
+</html>

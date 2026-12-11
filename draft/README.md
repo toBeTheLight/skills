@@ -7,20 +7,17 @@
 | 目录 | 版本 | 级别 | 状态 |
 |---|---|---|---|
 | `agent-workspace-assessment/` | 0.2.0 | L2 | 结构校验通过，待一次真实评估验证 |
-| `arch-drill-tutorial/` | 0.1.0 | L2 | 结构校验 0 error；渲染器与必答项校验已跑通，待一次真实系统验证 |
+| `tech-project-tutorial/` | 0.2.2 | L2 | 由 `learning/` 迁回草稿，保留证据账本与能力建模链路继续打磨 |
 
 ---
 
-# arch-drill-tutorial
+# tech-project-tutorial
 
-把一套系统做成以图为主的教程：一棵可下钻的架构树 + 三条跨层路径。
+把用户提供的代码、文档、配置等来源挖掘为证据账本与能力模型，再渲染为章节式能力教程 HTML。
 
-- 走法：接收与判级 → 建树 → 写节点 → 路径与视图 → **树方案确认** → 生成与自检 → 验收与打包 → **移交确认** → 移交
-- 图：9 节点（7 program + 2 stop），11 个在制品字段
-- 三问：边界 / 契约 / 演化；缺演化不给子节点
-- 视图：structure / sequence / decision，一层一种
-- 工具：`scripts/lint-nodes.mjs`（必答项与路径校验）、`scripts/build.mjs`（注入 `assets/template.html` 生成单文件 HTML）
-- 原型来源：`D:\work\playground\tutorials\arch-graph`（18 节点、3 层、3 条路径的样例）
+- 走法：接收与盘点 → 事实挖掘与交叉验证 → 建模与覆盖计划 → **大纲确认** → 编写章节与图示 → 装配与验收 → **移交确认** → 移交
+- 图：9 节点（7 program + 2 stop），证据账本作为唯一事实源
+- 迁回原因：`learning/` 正式学习类教程已切换为更轻、更直观的交互式下钻形态 `arch-drill-tutorial`，本 Skill 暂留草稿区继续收敛呈现形态与脚本复杂度
 
 ---
 
