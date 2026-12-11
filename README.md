@@ -7,9 +7,8 @@
 | 分类 | Skill | 说明 |
 |---|---|---|
 | `learning/` | `arch-drill-tutorial` | 面向代码库或系统：先定位体量与动态层级，构建纯静态架构树（三问：边界 / 契约 / 演化）+ 置顶动态路径（核心机制 / 任务排障），生成单文件交互式下钻 HTML 教程 |
-| `learning/` | `tech-project-tutorial` | 把代码、文档、配置等来源挖成证据账本与能力模型，再生成章节式能力教程 HTML：13 类事实、双源交叉、下钻地图、图文分工 |
 | `meta/` | `workflow-skill-creator` | 把一段业务作业编排成 Workflow Skill：先排分流表定骨架、按 L1/L2/L3 标复杂度，产出 SKILL.md + workflow.json + 工作流 SOP 包，并用 lint 判结构与图的一致性 |
-| `draft/` | `agent-workspace-assessment` | 孵化中或暂迁回打磨的草稿（不在正式发布列表内，详见 [`draft/README.md`](draft/README.md)） |
+| `draft/` | `tech-project-tutorial`、`agent-workspace-assessment` | 孵化中或暂迁回打磨的草稿（不在正式发布列表内，详见 [`draft/README.md`](draft/README.md)） |
 
 ## 约定
 
