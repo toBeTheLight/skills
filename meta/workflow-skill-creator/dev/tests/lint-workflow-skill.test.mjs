@@ -33,10 +33,6 @@ function createTempSkill (mutate) {
   fs.mkdirSync(path.join(skillDir, 'references'), { recursive: true })
 
   fs.writeFileSync(
-    path.join(skillDir, '.publishfiles'),
-    'SKILL.md\nworkflow.json\n工作流/\nreferences/\n'
-  )
-  fs.writeFileSync(
     path.join(skillDir, 'workflow.json'),
     JSON.stringify({
       name: 'demo-skill',

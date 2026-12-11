@@ -15,7 +15,7 @@
 1. **目录只做分类，身份是 `name`**：`SKILL.md` 的 `name` 必须等于自身目录名；不同分类下也不允许同名。
 2. **分类只有一级**，新增分类要同时更新本文件。
 3. **按“干什么”分类**，不按项目或人分类（`learning`、`meta`、`trading` 这类稳定，`project-a` 会腐化）。
-4. 每个 skill 自包含：`SKILL.md`、`workflow.json` 或 `flows.json`、`工作流/`、`references/`、`scripts/`（需要打包分发时可附 `.publishfiles`）。
+4. 每个 skill 自包含：`SKILL.md`、`workflow.json` 或 `flows.json`、`工作流/`、`references/`、`scripts/`；`dev/` 与临时产物不进包。
 
 ## 校验
 

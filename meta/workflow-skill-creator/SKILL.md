@@ -2,8 +2,8 @@
 name: workflow-skill-creator
 displayName: "工作流 Skill 生成器"
 version: "0.1.0"
-scenario: "把一段业务作业设计成可执行、可验收的 Workflow Skill，按 L1/L2/L3 分级建模"
-description: "把业务作业设计成Agent 可执行的工作流 Skill：先判级 L1/L2/L3，再切工作流与停点，定义在制品契约与执行图（分支、并行、汇合、部分成功、补偿），最后生成主文件、workflow.json、工作流包与验收材料。用户说做 workflow skill、工作流 skill、编排 skill、多工作流、批量作业、并行作业时使用。不适用于跨域多 Skill 编排（L4），也不修改业务代码。"
+scenario: "把一段业务作业设计成可执行、可验收的 Workflow Skill：先排分流表定骨架，再按 L1/L2/L3 标复杂度"
+description: "把业务作业设计成 Agent 可执行的工作流 Skill：先排分流表决定骨架（一个 skill 接几类诉求），再按 L1/L2/L3 标复杂度；切工序与停点，定义在制品契约与执行图（分支、并行、汇合、部分成功、补偿）；用薄入口、phases 宏观阶段与节点内子文档控制长流程与上下文体积；最后生成主文件、workflow.json、工作流包与验收材料。用户说做 workflow skill、工作流 skill、编排 skill、多工作流、批量作业、并行作业时使用。不适用于跨域多 Skill 编排（L4），也不修改业务代码。"
 ---
 
 # 工作流 Skill 生成器
@@ -37,7 +37,7 @@ description: "把业务作业设计成Agent 可执行的工作流 Skill：先判
 
 ## 产出
 
-- 目标 Workflow Skill 包：`SKILL.md`、`workflow.json`、`工作流/`、`references/`、`.publishfiles`；包内不含设计材料。
+- 目标 Workflow Skill 包：`SKILL.md`、`workflow.json`、`工作流/`、`references/`，按需附 `scripts/` 与 `templates/`；包内不含设计材料。
 - 设计证据：级别判定、执行图、在制品契约、规则归属、覆盖矩阵、测试剧本执行记录、交付报告。
 - 发布移交清单：包路径、注册信息、已知缺口、回滚方式；未获授权时只交本地包。
 

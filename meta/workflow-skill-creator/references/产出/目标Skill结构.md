@@ -23,8 +23,9 @@
 │       ├── sop.md        # 一段完整工序
 │       └── scripts/      # 只服务本工序（按需）
 ├── references/           # 跨工序共享资料
+├── scripts/              # 确定性脚本（按需）
+├── templates/            # 模板（按需）
 ├── dev/                  # 设计证据与验收材料，不发布
-└── .publishfiles         # 发布白名单
 ```
 
 约束：
@@ -32,7 +33,7 @@
 - 执行单元统一叫「工作流」，目录名用业务动词 + 对象；不出现「业务程序 / workflow / module」等别名。
 - 一个工作流 = 相邻两个停点之间的一段工序；有连续步骤才建 `sop.md`。
 - 无连续步骤的标准、协议、方法放 `references/`，不单独成工作流。
-- `dev/` 不进入运行包；`.publishfiles` 只列运行所需路径，且必须包含 `SKILL.md` 与 `workflow.json`。
+- `dev/` 不进入运行包；运行包只含 `SKILL.md`、`workflow.json`、`工作流/`、`references/`、`scripts/` 与 `templates/`。
 
 ## 2 `workflow.json` 字段
 

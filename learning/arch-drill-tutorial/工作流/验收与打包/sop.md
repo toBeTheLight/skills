@@ -62,7 +62,7 @@
 ### 4 打包
 
 - 输入：教程目录。
-- 动作：按 `.publishfiles` 打包，写移交清单。
+- 动作：按运行件清单打包（`SKILL.md`、`workflow.json`、`references/`、`工作流/`、`scripts/`、`templates/`），写移交清单。
 - 产出：`acceptance`、包路径。
 - 判定：包内出现 `dev/` → 回本步重打。
 - 下一步：本工作流结束。

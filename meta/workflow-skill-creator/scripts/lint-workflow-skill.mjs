@@ -6,7 +6,7 @@
  * 检查四层：
  * 1. 结构与预算：front matter、主文件核心章节与行数、SOP 骨架与子文档边界、体积预算、白名单
  * 2. 图：workflow.json 的节点、边、phases、并行、汇合、补偿、幂等
- * 3. 一致性：workflow.json ↔ SKILL.md ↔ 工作流 sop（含写集） ↔ .publishfiles
+ * 3. 一致性：workflow.json ↔ SKILL.md ↔ 工作流 sop（含写集）
  * 4. 引用完整性：孤儿文档、Markdown 断链、运行文档反链 dev/ 检查
  */
 import fs from 'node:fs'
@@ -512,10 +512,6 @@ for (const f of walk(root)) {
     warn(`${relPath}: 未被 ${skillBase} 或工作流引用（孤儿候选）`)
   }
 }
-
-// ---------- 5. 发布白名单：不再校验 ----------
-// 说明：`.publishfiles` 已从本仓库的 skill 约定中移除（2026-12-11）。
-// 若某个 skill 仍带着它，不再要求、也不校验其内容。
 
 // ---------- 输出 ----------
 console.log(`lint: ${root}`)
